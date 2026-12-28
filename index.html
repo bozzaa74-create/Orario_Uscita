@@ -191,6 +191,21 @@
       <!-- Riga unica di inserimento giornaliero -->
       <section id="daysContainer" aria-label="Inserimento giornata lavorativa" class="space-y-3"></section>
 
+      <!-- Promemoria Art. 40 (visibile solo quando è selezionato Art. 40) -->
+      <div
+        id="art40ReminderCalc"
+        class="hidden rounded-2xl px-4 py-3 border border-indigo-200/90 bg-indigo-50/80 text-indigo-900 flex items-center gap-2.5 text-xs sm:text-sm"
+        role="note"
+      >
+        <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <div>
+          <strong class="font-semibold">Promemoria ART. 40 (<span id="art40ReminderCalcYear">2026</span>):</strong>
+          Su Certificato scrivere antimeridiane
+        </div>
+      </div>
+
       <!-- Avviso live superamento limite 18h -->
       <div
         id="liveLimitWarning"
@@ -362,6 +377,21 @@
           role="alert"
         ></div>
 
+        <!-- Promemoria Art. 40 nello Storico -->
+        <div
+          id="art40ReminderHistory"
+          class="hidden rounded-xl px-3.5 py-2.5 border border-indigo-200/90 bg-indigo-50/80 text-indigo-900 flex items-center gap-2 text-xs font-medium"
+          role="note"
+        >
+          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <div>
+            <strong class="font-semibold">Promemoria ART. 40 (<span id="art40ReminderHistoryYear">2026</span>):</strong>
+            Su Certificato scrivere antimeridiane
+          </div>
+        </div>
+
         <!-- KPI Annuali (Solo Permessi Richiesti e Residui) -->
         <div class="grid grid-cols-2 gap-3 pt-1">
           <div class="bg-zinc-50 rounded-xl p-3 border border-zinc-200/70">
@@ -377,9 +407,23 @@
 
       <!-- Tabella Storico -->
       <section class="bg-white rounded-2xl border border-zinc-200/90 overflow-hidden">
-        <div class="px-4 sm:px-5 py-3.5 border-b border-zinc-100 flex items-center justify-between">
-          <h3 class="text-sm font-bold text-zinc-900">Giornate Registrate (<span id="tableArticleLabel">Art. 37</span>)</h3>
-          <span id="tableRowsCount" class="text-[11px] font-medium text-zinc-400">0 righe</span>
+        <div class="px-4 sm:px-5 py-3.5 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex flex-wrap items-baseline gap-2">
+            <h3 class="text-sm font-bold text-zinc-900">Giornate Registrate (<span id="tableArticleLabel">Art. 37</span>)</h3>
+            <span id="tableArticleDesc" class="text-[11px] font-medium text-zinc-500">motivi personali</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <label for="historySortSelect" class="sr-only">Ordinamento giornate</label>
+            <select
+              id="historySortSelect"
+              aria-label="Ordinamento giornate"
+              class="px-2.5 py-1 text-[11px] font-semibold text-zinc-700 bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/10 cursor-pointer"
+            >
+              <option value="asc" selected>Data crescente</option>
+              <option value="desc">Data decrescente</option>
+            </select>
+            <span id="tableRowsCount" class="text-[11px] font-medium text-zinc-400">0 righe</span>
+          </div>
         </div>
 
         <div class="overflow-x-auto">
@@ -1072,6 +1116,7 @@
       let selectedWeekMonday = getCurrentWeekMondayISO();
       let selectedHistoryYear = String(new Date().getFullYear());
       let selectedHistoryArticle = '37';
+      let selectedHistorySort = 'asc';
       function openConfirmModal(onConfirm, titleText = 'Conferma Reset', msgText = 'Vuoi ripristinare tutti i valori predefiniti della settimana?', okLabel = 'Ripristina') {
         const modal = document.getElementById('confirmModal');
         const btnOk = document.getElementById('confirmOk');
@@ -1123,32 +1168,57 @@
         const record = {
           id: `${dateISO}_${artType}_${day.id}`,
           date: dateISO,
-          dayName: dayName,
+          dayName,
           type: day.isRientro ? 'Rientro' : 'Standard',
-          artType: artType,
           entry: day.entry,
           exit: calc.exitTime,
           workMin: calc.workMin,
           law104Min: calc.deduct104,
+          artType,
           art37Min: calc.deductArt37,
         };
 
-        // Sovrascrive se esiste già un record per la stessa data e lo stesso articolo
-        const existingIndex = historyRecords.findIndex(
+        const idx = historyRecords.findIndex(
           (r) => r.date === dateISO && (r.artType || '37') === artType
         );
-        if (existingIndex >= 0) {
-          historyRecords[existingIndex] = record;
+        let replaced = false;
+        if (idx !== -1) {
+          historyRecords[idx] = record;
+          replaced = true;
         } else {
           historyRecords.push(record);
         }
-
-        historyRecords.sort((a, b) => b.date.localeCompare(a.date));
+        historyRecords.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         saveHistory();
-        return { record, replaced: existingIndex >= 0 };
+        return { record, replaced };
+      }
+
+      function updateArt40Reminders() {
+        const calcDay = state.days[0];
+        const calcArtType = calcDay && calcDay.artType === '40' ? '40' : '37';
+        const calcYear = (calcDay && calcDay.date ? calcDay.date.slice(0, 4) : String(new Date().getFullYear()));
+
+        const calcReminderEl = document.getElementById('art40ReminderCalc');
+        const calcYearEl = document.getElementById('art40ReminderCalcYear');
+        if (calcReminderEl) {
+          calcReminderEl.classList.toggle('hidden', calcArtType !== '40');
+        }
+        if (calcYearEl) {
+          calcYearEl.textContent = calcYear;
+        }
+
+        const histReminderEl = document.getElementById('art40ReminderHistory');
+        const histYearEl = document.getElementById('art40ReminderHistoryYear');
+        if (histReminderEl) {
+          histReminderEl.classList.toggle('hidden', selectedHistoryArticle !== '40');
+        }
+        if (histYearEl) {
+          histYearEl.textContent = selectedHistoryYear;
+        }
       }
 
       function updateLiveLimitWarning() {
+        updateArt40Reminders();
         const warningEl = document.getElementById('liveLimitWarning');
         const warningTextEl = document.getElementById('liveLimitWarningText');
         if (!warningEl || !warningTextEl) return;
@@ -1222,12 +1292,21 @@
         const artSelectEl = document.getElementById('historyArticleSelect');
         if (artSelectEl) artSelectEl.value = selectedHistoryArticle;
 
-        const yearRecords = historyRecords.filter(
-          (r) =>
-            r.date &&
-            r.date.startsWith(`${selectedHistoryYear}-`) &&
-            (r.artType || '37') === selectedHistoryArticle
-        );
+        const sortSelectEl = document.getElementById('historySortSelect');
+        if (sortSelectEl) sortSelectEl.value = selectedHistorySort;
+
+        const yearRecords = historyRecords
+          .filter(
+            (r) =>
+              r.date &&
+              r.date.startsWith(`${selectedHistoryYear}-`) &&
+              (r.artType || '37') === selectedHistoryArticle
+          )
+          .sort((a, b) =>
+            selectedHistorySort === 'desc'
+              ? (b.date || '').localeCompare(a.date || '')
+              : (a.date || '').localeCompare(b.date || '')
+          );
 
         let sumArt37 = 0;
         let sumWork = 0;
@@ -1245,8 +1324,14 @@
 
         document.getElementById('plafondArticleLabel').textContent = `Art. ${selectedHistoryArticle}`;
         document.getElementById('plafondYearLabel').textContent = selectedHistoryYear;
+        updateArt40Reminders();
         document.getElementById('histArtUsedLabel').textContent = `Art. ${selectedHistoryArticle} Richiesto`;
         document.getElementById('tableArticleLabel').textContent = `Art. ${selectedHistoryArticle}`;
+        const articleDescEl = document.getElementById('tableArticleDesc');
+        if (articleDescEl) {
+          articleDescEl.textContent =
+            selectedHistoryArticle === '40' ? 'visite specialistiche' : 'motivi personali';
+        }
         document.getElementById('tableArtHeader').textContent = `Art. ${selectedHistoryArticle}`;
         document.getElementById('histArt37Used').textContent = formatHHMM(sumArt37);
 
@@ -1396,7 +1481,7 @@
               r.date.startsWith(`${selectedHistoryYear}-`) &&
               (r.artType || '37') === selectedHistoryArticle
           )
-          .sort((a, b) => a.date.localeCompare(b.date));
+          .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
         if (yearRecords.length === 0) {
           showToast('Nessun dato da esportare in PDF per questo anno/articolo');
@@ -2215,6 +2300,12 @@
       // Filtro Articolo nello storico
       document.getElementById('historyArticleSelect').addEventListener('change', (e) => {
         selectedHistoryArticle = e.target.value === '40' ? '40' : '37';
+        renderHistory();
+      });
+
+      // Ordinamento Giornate Registrate nello storico
+      document.getElementById('historySortSelect').addEventListener('change', (e) => {
+        selectedHistorySort = e.target.value === 'desc' ? 'desc' : 'asc';
         renderHistory();
       });
 
