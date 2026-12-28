@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calcolo Orario Lavoro (104 &amp; Art. 37)</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <!-- Google Identity Services (Login Google OAuth 2.0) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Numeri tabulari per orari perfettamente allineati */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Stile personalizzato per input time e scrollbar pulita */
+    input[type="time"]::-webkit-calendar-picker-indicator {
+      cursor: pointer;
+      opacity: 0.55;
+      transition: opacity 0.15s ease;
+    }
+    input[type="time"]::-webkit-calendar-picker-indicator:hover {
+      opacity: 1;
+    }
+    /* Animazione morbida per il toast di notifica */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 10px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+    .toast-show {
+      animation: fadeSlideUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-zinc-50 text-zinc-900 antialiased min-h-screen flex flex-col">
+  <!-- Header Minimal -->
+  <header class="bg-white border-b border-zinc-200/90 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-zinc-900 text-white flex items-center justify-center shrink-0">
+            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-zinc-900 leading-tight">
+              Orario Lavoro <span class="font-medium text-zinc-400">104 &amp; Art. 37</span>
+            </h1>
+            <p class="text-[11px] sm:text-xs text-zinc-500">
+              Standard <strong>6h 30m</strong> &bull; Rientro <strong>10h 00m</strong> (pausa 14:15–14:45)
+            </p>
+          </div>
+        </div>
+
+        <!-- Pannello Login Google & Sync Cloud (compatto e minimal) -->
+        <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-2 flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
+          <input
+            type="text"
+            id="googleClientIdInput"
+            placeholder="ID Client Google OAuth"
+            aria-label="ID Client Google OAuth"
+            class="w-full sm:w-48 px-2.5 py-1.5 text-xs text-zinc-800 bg-white rounded-lg border border-zinc-200 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-400 transition"
+          />
+          <div class="flex items-center justify-between sm:justify-end gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="cloudStatusDot" class="w-1.5 h-1.5 rounded-full bg-zinc-400 shrink-0"></span>
+              <span id="cloudStatusText" class="text-[11px] font-medium text-zinc-500 truncate max-w-[140px]">
+                Offline
+              </span>
+            </div>
+            <button
+              type="button"
+              id="btnGoogleLogin"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-100 active:scale-[0.98] transition cursor-pointer shrink-0"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24">
+                <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+                <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+                <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+              </svg>
+              Accedi
+            </button>
+            <button
+              type="button"
+              id="btnGoogleLogout"
+              class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-zinc-900 text-white hover:bg-zinc-700 transition cursor-pointer shrink-0"
+            >
+              Esci
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 flex-1 space-y-5">
+    <!-- Navigazione a Schede (Segmented Control Minimal) -->
+    <nav aria-label="Schede applicazione" class="inline-flex w-full sm:w-auto gap-1 bg-zinc-200/70 p-1 rounded-xl">
+      <button
+        type="button"
+        id="tabCalcBtn"
+        class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white text-zinc-900 shadow-xs transition cursor-pointer"
+        aria-selected="true"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+        </svg>
+        Calcolo
+      </button>
+      <button
+        type="button"
+        id="tabHistoryBtn"
+        class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-zinc-600 hover:text-zinc-900 transition cursor-pointer"
+        aria-selected="false"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        Registro &amp; Storico
+        <span
+          id="historyCountBadge"
+          class="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[11px] font-bold rounded-full bg-zinc-200 text-zinc-700"
+        >0</span>
+      </button>
+    </nav>
+
+    <!-- ============================================================ -->
+    <!-- SCHEDA 1: CALCOLO SETTIMANALE                                -->
+    <!-- ============================================================ -->
+    <div id="tabCalcPanel" class="space-y-4">
+      <!-- Avviso dinamico superamento 18h annue -->
+      <div
+        id="liveLimitWarning"
+        class="hidden rounded-xl p-3.5 border flex items-start gap-2.5 text-xs sm:text-sm"
+        role="alert"
+      >
+        <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+        </svg>
+        <div id="liveLimitWarningText"></div>
+      </div>
+
+      <!-- Riepilogo Annuale (Solo Permessi Art. 37 Richiesti e Residui) -->
+      <section aria-label="Riepilogo annuale" class="grid grid-cols-2 gap-3">
+        <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-zinc-200/90 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[11px] font-medium text-zinc-500 truncate">Art. 37 Richiesto</p>
+            <p id="totalArt37" class="text-xl sm:text-2xl font-bold text-zinc-900 tabular-nums tracking-tight mt-0.5">00:00</p>
+            <p id="totalArt37Year" class="text-[11px] text-zinc-400 truncate mt-0.5">Su 18:00 annue</p>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-zinc-200/90 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[11px] font-medium text-zinc-500 truncate">Art. 37 Residuo</p>
+            <p id="totalArt37Remaining" class="text-xl sm:text-2xl font-bold text-emerald-600 tabular-nums tracking-tight mt-0.5">18:00</p>
+            <p id="totalArt37RemainingSub" class="text-[11px] text-zinc-400 truncate mt-0.5">Su 18:00 annue</p>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- Riga unica di inserimento giornaliero -->
+      <section id="daysContainer" aria-label="Inserimento giornata lavorativa" class="space-y-3"></section>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SCHEDA 2: REGISTRO & STORICO (MAX 18H)                       -->
+    <!-- ============================================================ -->
+    <div id="tabHistoryPanel" class="hidden space-y-4">
+      <!-- Controlli Anno + Azioni -->
+      <section class="bg-white rounded-2xl p-3.5 sm:p-4 border border-zinc-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <label for="historyYearSelect" class="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+            Anno
+          </label>
+          <select
+            id="historyYearSelect"
+            class="px-3 py-1.5 text-sm font-semibold text-zinc-900 bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/10 cursor-pointer"
+          ></select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="btnCloudBackup"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 active:scale-[0.98] transition cursor-pointer"
+            title="Esegui backup manuale su Google Drive Cloud"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            Cloud
+          </button>
+          <button
+            type="button"
+            id="btnBackupJson"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-50 active:scale-[0.98] transition cursor-pointer"
+            title="Scarica backup completo in formato JSON"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+            </svg>
+            Backup JSON
+          </button>
+          <button
+            type="button"
+            id="btnRestoreJson"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-50 active:scale-[0.98] transition cursor-pointer"
+            title="Ripristina dati da un file JSON di backup"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Ripristina
+          </button>
+          <input type="file" id="restoreFileInput" accept="application/json,.json" class="hidden" />
+          <button
+            type="button"
+            id="btnExportCsv"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-50 active:scale-[0.98] transition cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            CSV
+          </button>
+          <button
+            type="button"
+            id="btnClearHistory"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-rose-600 hover:bg-rose-50 active:scale-[0.98] transition cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Svuota
+          </button>
+        </div>
+      </section>
+
+      <!-- Card Avanzamento Limite Annuale 18 Ore Art. 37 -->
+      <section class="bg-white rounded-2xl p-4 sm:p-5 border border-zinc-200/90 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-zinc-900">
+              Plafond Annuale Art. 37 (<span id="plafondYearLabel">2026</span>)
+            </h2>
+            <p class="text-xs text-zinc-500">Limite massimo: <strong>18:00 ore annue</strong></p>
+          </div>
+          <span
+            id="plafondStatusBadge"
+            class="inline-flex items-center self-start sm:self-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70"
+          >
+            Entro il limite
+          </span>
+        </div>
+
+        <!-- Barra di avanzamento -->
+        <div class="space-y-1.5">
+          <div class="w-full h-2.5 bg-zinc-100 rounded-full overflow-hidden">
+            <div
+              id="plafondProgressBar"
+              class="h-full bg-emerald-500 transition-all duration-300 rounded-full"
+              style="width: 0%"
+            ></div>
+          </div>
+          <div class="flex justify-between text-[11px] font-medium text-zinc-400 tabular-nums">
+            <span>00:00</span>
+            <span id="plafondPercentLabel" class="text-zinc-600">0% utilizzato</span>
+            <span>18:00</span>
+          </div>
+        </div>
+
+        <!-- Avviso superamento -->
+        <div
+          id="plafondAlert"
+          class="hidden rounded-xl p-3 text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/80"
+          role="alert"
+        ></div>
+
+        <!-- KPI Annuali (Solo Permessi Art. 37 Richiesti e Residui) -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div class="bg-zinc-50 rounded-xl p-3 border border-zinc-200/70">
+            <p class="text-[11px] font-medium text-zinc-500">Art. 37 Richiesto</p>
+            <p id="histArt37Used" class="text-lg sm:text-xl font-bold text-zinc-900 tabular-nums mt-0.5">00:00</p>
+          </div>
+          <div class="bg-zinc-50 rounded-xl p-3 border border-zinc-200/70">
+            <p class="text-[11px] font-medium text-zinc-500">Ore Residue</p>
+            <p id="histArt37Remaining" class="text-lg sm:text-xl font-bold text-emerald-600 tabular-nums mt-0.5">18:00</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tabella Storico -->
+      <section class="bg-white rounded-2xl border border-zinc-200/90 overflow-hidden">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-zinc-100 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-zinc-900">Giornate Registrate</h3>
+          <span id="tableRowsCount" class="text-[11px] font-medium text-zinc-400">0 righe</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-left">
+            <thead class="bg-zinc-50/80 text-[11px] uppercase tracking-wider text-zinc-400 border-b border-zinc-100">
+              <tr>
+                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Data</th>
+                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Giorno</th>
+                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Tipo</th>
+                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Ingresso</th>
+                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Uscita</th>
+                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Lavoro</th>
+                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">104</th>
+                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Art. 37</th>
+                <th class="px-4 py-2.5 font-semibold text-right whitespace-nowrap">Azioni</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-zinc-100 tabular-nums">
+              <!-- Righe generate dinamicamente -->
+            </tbody>
+          </table>
+        </div>
+
+        <div id="historyEmptyState" class="hidden py-10 px-4 text-center">
+          <svg class="w-8 h-8 text-zinc-300 mx-auto mb-2" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <p class="text-xs sm:text-sm font-medium text-zinc-600">Nessuna giornata registrata per questo anno.</p>
+          <p class="text-[11px] text-zinc-400 mt-1">Vai nella scheda "Calcolo" per salvare le giornate.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="max-w-5xl w-full mx-auto px-4 sm:px-6 pb-8 pt-2 text-center text-[11px] text-zinc-400">
+    Orario Lavoro 104 &amp; Art. 37 &bull; Dati salvati in locale sul tuo dispositivo.
+  </footer>
+
+  <!-- Modale di conferma (sostituisce confirm() nativo) -->
+  <div
+    id="confirmModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirmTitle"
+  >
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 space-y-4">
+      <h2 id="confirmTitle" class="text-lg font-bold text-slate-900">Conferma Reset</h2>
+      <p id="confirmMessage" class="text-sm text-slate-600">
+        Vuoi ripristinare tutti i valori predefiniti della settimana?
+      </p>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button
+          type="button"
+          id="confirmCancel"
+          class="px-4 py-2 text-sm font-medium rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+        >
+          Annulla
+        </button>
+        <button
+          type="button"
+          id="confirmOk"
+          class="px-4 py-2 text-sm font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 transition"
+        >
+          Ripristina
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast di notifica -->
+  <div
+    id="toast"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 hidden bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg"
+    role="status"
+    aria-live="polite"
+  ></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // COSTANTI DI CONFIGURAZIONE
+      // ============================================================
+      const STORAGE_KEY = 'calcolo_orario_104_art37_v1';
+      const HISTORY_KEY = 'calcolo_orario_104_art37_history_v1';
+      const GOOGLE_CLIENT_ID_KEY = 'calcolo_orario_google_client_id';
+      const CLOUD_FILE_NAME = 'calcolo_orario_104_art37_backup.json';
+      const ANNUAL_ART37_LIMIT_MIN = 18 * 60; // 18:00 ore = 1080 minuti
+      const BASE_STANDARD_MIN = 390; // 6h 30m
+      const BASE_RIENTRO_MIN = 600;  // 10h 00m
+      const LAW_104_MIN = 120;       // 2h 00m
+      const BREAK_START_MIN = 14 * 60 + 15; // 14:15 -> 855 min
+      const BREAK_END_MIN = 14 * 60 + 45;   // 14:45 -> 885 min
+
+      const DAY_NAMES = [
+        'Domenica',
+        'Lunedì',
+        'Martedì',
+        'Mercoledì',
+        'Giovedì',
+        'Venerdì',
+        'Sabato',
+      ];
+
+      /** Restituisce il nome del giorno in italiano da una data YYYY-MM-DD. */
+      function getDayNameFromISO(isoDate) {
+        if (!isoDate || !isoDate.includes('-')) return 'Lunedì';
+        const [y, m, d] = isoDate.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        return DAY_NAMES[dt.getDay()];
+      }
+
+      // ============================================================
+      // STATO INIZIALE PREDEFINITO (SINGOLA RIGA)
+      // ============================================================
+      function createDefaultState() {
+        const todayISO = toISODate(new Date());
+        const dayName = getDayNameFromISO(todayISO);
+        return {
+          days: [
+            {
+              id: 0,
+              date: todayISO,
+              name: dayName,
+              entry: '07:45',
+              has104: true,
+              isRientro: dayName === 'Giovedì',
+              art37Hours: 0,
+              art37Minutes: 0,
+            },
+          ],
+        };
+      }
+
+      // Caricamento sicuro da localStorage
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.days) || parsed.days.length === 0) {
+            return createDefaultState();
+          }
+          const first = parsed.days[0];
+          const dateISO = first.date || first.customDate || toISODate(new Date());
+          return {
+            days: [
+              {
+                id: 0,
+                date: dateISO,
+                name: getDayNameFromISO(dateISO),
+                entry: first.entry || '07:45',
+                has104: typeof first.has104 === 'boolean' ? first.has104 : true,
+                isRientro: Boolean(first.isRientro),
+                art37Hours: Number(first.art37Hours) || 0,
+                art37Minutes: Number(first.art37Minutes) || 0,
+              },
+            ],
+          };
+        } catch (err) {
+          console.warn('Impossibile leggere localStorage, uso stato predefinito:', err);
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Impossibile salvare in localStorage:', err);
+        }
+      }
+
+      // Caricamento/salvataggio storico
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(HISTORY_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          console.warn('Impossibile leggere lo storico:', err);
+          return [];
+        }
+      }
+
+      function saveHistory() {
+        try {
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(historyRecords));
+        } catch (err) {
+          console.warn('Impossibile salvare lo storico:', err);
+        }
+      }
+
+      let state = loadState();
+      let historyRecords = loadHistory();
+
+      // ============================================================
+      // GOOGLE LOGIN & SINCRONIZZAZIONE CLOUD (GOOGLE DRIVE)
+      // Token mantenuto SOLO in memoria RAM: al refresh si scollega.
+      // ============================================================
+      let googleAccessToken = null;
+      let googleUserEmail = '';
+      let cloudFileId = null;
+      let isSyncingCloud = false;
+
+      const googleClientIdInput = document.getElementById('googleClientIdInput');
+      const btnGoogleLogin = document.getElementById('btnGoogleLogin');
+      const btnGoogleLogout = document.getElementById('btnGoogleLogout');
+      const btnCloudBackup = document.getElementById('btnCloudBackup');
+      const cloudStatusDot = document.getElementById('cloudStatusDot');
+      const cloudStatusText = document.getElementById('cloudStatusText');
+
+      // Ripristina solo l'ID Client (non la sessione)
+      try {
+        const savedClientId = localStorage.getItem(GOOGLE_CLIENT_ID_KEY);
+        if (savedClientId) googleClientIdInput.value = savedClientId;
+      } catch (e) {
+        // Ignora errori storage
+      }
+
+      googleClientIdInput.addEventListener('change', () => {
+        try {
+          localStorage.setItem(GOOGLE_CLIENT_ID_KEY, googleClientIdInput.value.trim());
+        } catch (e) {
+          // Ignora
+        }
+      });
+
+      function updateCloudUI(status, message) {
+        if (status === 'connected') {
+          cloudStatusDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0';
+          cloudStatusText.textContent = message || `${googleUserEmail || 'Google'}`;
+          btnGoogleLogin.classList.add('hidden');
+          btnGoogleLogout.classList.remove('hidden');
+        } else if (status === 'syncing') {
+          cloudStatusDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0';
+          cloudStatusText.textContent = message || 'Sync...';
+        } else {
+          cloudStatusDot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-400 shrink-0';
+          cloudStatusText.textContent = message || 'Offline';
+          btnGoogleLogin.classList.remove('hidden');
+          btnGoogleLogout.classList.add('hidden');
+        }
+      }
+
+      function googleLogout() {
+        if (googleAccessToken && window.google && window.google.accounts && window.google.accounts.oauth2) {
+          try {
+            window.google.accounts.oauth2.revoke(googleAccessToken, () => {});
+          } catch (e) {
+            // Ignora
+          }
+        }
+        googleAccessToken = null;
+        googleUserEmail = '';
+        cloudFileId = null;
+        updateCloudUI('disconnected', 'Scollegato');
+        showToast('Sessione Google scollegata');
+      }
+
+      function initiateGoogleLogin() {
+        const clientId = googleClientIdInput.value.trim();
+        if (!clientId) {
+          showToast('Inserisci prima il tuo ID Client Google');
+          googleClientIdInput.focus();
+          return;
+        }
+        if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+          showToast('Libreria Google non ancora caricata, riprova tra un attimo');
+          return;
+        }
+        try {
+          localStorage.setItem(GOOGLE_CLIENT_ID_KEY, clientId);
+        } catch (e) {
+          // Ignora
+        }
+
+        const tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: 'https://www.googleapis.com/auth/drive.appdata email profile',
+          callback: async (resp) => {
+            if (resp.error) {
+              updateCloudUI('disconnected', 'Accesso annullato');
+              showToast('Errore login Google: ' + resp.error);
+              return;
+            }
+            googleAccessToken = resp.access_token;
+            updateCloudUI('syncing', 'Connessione a Google...');
+            try {
+              const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { Authorization: `Bearer ${googleAccessToken}` },
+              });
+              if (userRes.ok) {
+                const info = await userRes.json();
+                googleUserEmail = info.email || 'Account Google';
+              }
+              await findOrLoadCloudBackup();
+              updateCloudUI('connected', `Collegato: ${googleUserEmail}`);
+              showToast('Accesso Google effettuato (solo per questa sessione)');
+            } catch (err) {
+              console.error('Errore inizializzazione Cloud:', err);
+              updateCloudUI('connected', 'Collegato a Google');
+            }
+          },
+        });
+        tokenClient.requestAccessToken({ prompt: 'consent' });
+      }
+
+      async function findCloudFileId() {
+        if (!googleAccessToken) return null;
+        const q = encodeURIComponent(`name='${CLOUD_FILE_NAME}' and trashed=false`);
+        const res = await fetch(
+          `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime)`,
+          { headers: { Authorization: `Bearer ${googleAccessToken}` } }
+        );
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data.files && data.files.length > 0 ? data.files[0].id : null;
+      }
+
+      async function findOrLoadCloudBackup() {
+        cloudFileId = await findCloudFileId();
+        if (!cloudFileId) return;
+        const res = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${cloudFileId}?alt=media`,
+          { headers: { Authorization: `Bearer ${googleAccessToken}` } }
+        );
+        if (!res.ok) return;
+        const parsed = await res.json();
+        if (parsed && Array.isArray(parsed.historyRecords)) {
+          historyRecords = parsed.historyRecords;
+          historyRecords.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+          saveHistory();
+        }
+        if (parsed && parsed.state && Array.isArray(parsed.state.days) && parsed.state.days.length > 0) {
+          state = parsed.state;
+          saveState();
+        }
+        renderDays();
+        renderHistory();
+      }
+
+      /** Esegue il backup su Google Drive AppData SOLO su modifica o click manuale. */
+      async function syncToCloud(isManual = false) {
+        if (!googleAccessToken) {
+          if (isManual) showToast('Effettua prima il login Google in alto');
+          return;
+        }
+        if (isSyncingCloud) return;
+        isSyncingCloud = true;
+        updateCloudUI('syncing', 'Salvataggio su Cloud...');
+
+        try {
+          const payload = JSON.stringify({
+            version: 1,
+            updatedAt: new Date().toISOString(),
+            state,
+            historyRecords,
+          });
+
+          if (!cloudFileId) {
+            cloudFileId = await findCloudFileId();
+          }
+
+          if (cloudFileId) {
+            const res = await fetch(
+              `https://www.googleapis.com/upload/drive/v3/files/${cloudFileId}?uploadType=media`,
+              {
+                method: 'PATCH',
+                headers: {
+                  Authorization: `Bearer ${googleAccessToken}`,
+                  'Content-Type': 'application/json',
+                },
+                body: payload,
+              }
+            );
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+          } else {
+            const boundary = '-------calcoloOrarioBoundary';
+            const metadata = JSON.stringify({
+              name: CLOUD_FILE_NAME,
+              parents: ['appDataFolder'],
+            });
+            const body =
+              `--${boundary}\r\n` +
+              `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+              `${metadata}\r\n` +
+              `--${boundary}\r\n` +
+              `Content-Type: application/json\r\n\r\n` +
+              `${payload}\r\n` +
+              `--${boundary}--`;
+            const res = await fetch(
+              'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+              {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${googleAccessToken}`,
+                  'Content-Type': `multipart/related; boundary=${boundary}`,
+                },
+                body,
+              }
+            );
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const created = await res.json();
+            cloudFileId = created.id || null;
+          }
+
+          const ora = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+          updateCloudUI('connected', `Sincronizzato alle ${ora}`);
+          if (isManual) showToast('Backup su Google Cloud completato');
+        } catch (err) {
+          console.error('Errore sync cloud:', err);
+          updateCloudUI('connected', 'Errore sincronizzazione');
+          if (isManual) showToast('Errore durante il backup su Cloud');
+        } finally {
+          isSyncingCloud = false;
+        }
+      }
+
+      // Trigger automatico di sync SOLO quando c'è una modifica (nessun timer ogni 5s)
+      function triggerCloudSyncIfConnected() {
+        if (googleAccessToken) {
+          syncToCloud(false);
+        }
+      }
+
+      // Assicura lo scollegamento al caricamento/aggiornamento della pagina
+      window.addEventListener('beforeunload', () => {
+        googleAccessToken = null;
+        googleUserEmail = '';
+        cloudFileId = null;
+      });
+
+      btnGoogleLogin.addEventListener('click', initiateGoogleLogin);
+      btnGoogleLogout.addEventListener('click', googleLogout);
+      btnCloudBackup.addEventListener('click', () => syncToCloud(true));
+
+      // ============================================================
+      // FUNZIONI DI UTILITÀ PER DATE E TEMPO
+      // ============================================================
+      /** Restituisce il lunedì della settimana corrente in formato YYYY-MM-DD. */
+      function getCurrentWeekMondayISO() {
+        const now = new Date();
+        const day = now.getDay(); // 0=Dom, 1=Lun, ...
+        const diff = day === 0 ? -6 : 1 - day;
+        const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
+        return toISODate(monday);
+      }
+
+      function toISODate(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      /** Aggiunge `days` giorni a una data YYYY-MM-DD. */
+      function addDaysISO(isoDate, days) {
+        const [y, m, d] = isoDate.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + days);
+        return toISODate(dt);
+      }
+
+      /** Formatta YYYY-MM-DD in DD/MM/YYYY per la visualizzazione italiana. */
+      function formatDateIT(isoDate) {
+        if (!isoDate || !isoDate.includes('-')) return isoDate;
+        const [y, m, d] = isoDate.split('-');
+        return `${d}/${m}/${y}`;
+      }
+
+      /** Converte minuti in formato "HH:MM". */
+      function formatHHMM(totalMinutes) {
+        const safe = Math.max(0, Math.round(totalMinutes));
+        const h = Math.floor(safe / 60);
+        const m = safe % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      }
+
+      /** Converte "HH:MM" in minuti totali dalla mezzanotte. */
+      function timeToMinutes(timeStr) {
+        if (!timeStr || !timeStr.includes(':')) return 7 * 60 + 45;
+        const [h, m] = timeStr.split(':').map(Number);
+        return (Number.isNaN(h) ? 0 : h) * 60 + (Number.isNaN(m) ? 0 : m);
+      }
+
+      /** Converte minuti dalla mezzanotte in "HH:MM" (con wrap 24h). */
+      function minutesToTime(totalMinutes) {
+        const norm = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+        const h = Math.floor(norm / 60);
+        const m = norm % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      }
+
+      /** Formatta una durata in minuti come "Xh YYm". */
+      function formatDuration(totalMinutes) {
+        const safe = Math.max(0, Math.round(totalMinutes));
+        const h = Math.floor(safe / 60);
+        const m = safe % 60;
+        return `${h}h ${String(m).padStart(2, '0')}m`;
+      }
+
+      /** Calcola l'orario di uscita e i dettagli per un singolo giorno. */
+      function calculateDay(day) {
+        const entryMin = timeToMinutes(day.entry);
+        const baseMin = day.isRientro ? BASE_RIENTRO_MIN : BASE_STANDARD_MIN;
+        const deduct104 = day.has104 ? LAW_104_MIN : 0;
+        const deductArt37 =
+          (Number(day.art37Hours) || 0) * 60 + (Number(day.art37Minutes) || 0);
+        const workMin = Math.max(0, baseMin - deduct104 - deductArt37);
+
+        let breakApplied = false;
+        let exitMin = entryMin + workMin;
+
+        if (workMin > 0 && day.isRientro) {
+          let remaining = workMin;
+          let current = entryMin;
+
+          // Se il turno inizia dentro la pausa 14:15–14:45, sposta l'inizio alle 14:45
+          if (current >= BREAK_START_MIN && current < BREAK_END_MIN) {
+            current = BREAK_END_MIN;
+            breakApplied = true;
+          }
+
+          if (current < BREAK_START_MIN && current + remaining > BREAK_START_MIN) {
+            const beforeBreak = BREAK_START_MIN - current;
+            remaining -= beforeBreak;
+            current = BREAK_END_MIN;
+            breakApplied = true;
+          }
+
+          exitMin = current + remaining;
+        }
+
+        // Nota esplicativa sulla pausa
+        let note = '';
+        if (workMin === 0) {
+          note = 'Nessuna ora lavorativa residua (permessi coprono l\'intero turno).';
+        } else if (day.isRientro) {
+          note = breakApplied
+            ? 'Pausa 14:15–14:45 esclusa (+30 min aggiunti all\'uscita)'
+            : 'Turno terminato prima della pausa 14:15–14:45 (nessuna pausa aggiunta)';
+        } else {
+          note = 'Giorno standard (nessuna pausa pranzo prevista)';
+        }
+
+        return {
+          workMin,
+          deduct104,
+          deductArt37,
+          exitTime: workMin === 0 ? day.entry : minutesToTime(exitMin),
+          breakApplied,
+          note,
+        };
+      }
+
+      // ============================================================
+      // TOAST E MODALE DI CONFERMA
+      // ============================================================
+      let toastTimer = null;
+      function showToast(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.classList.remove('hidden', 'toast-show');
+        void toast.offsetWidth;
+        toast.classList.add('toast-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 2400);
+      }
+
+      let selectedWeekMonday = getCurrentWeekMondayISO();
+      let selectedHistoryYear = String(new Date().getFullYear());
+      function openConfirmModal(onConfirm, titleText = 'Conferma Reset', msgText = 'Vuoi ripristinare tutti i valori predefiniti della settimana?', okLabel = 'Ripristina') {
+        const modal = document.getElementById('confirmModal');
+        const btnOk = document.getElementById('confirmOk');
+        const btnCancel = document.getElementById('confirmCancel');
+        const titleEl = document.getElementById('confirmTitle');
+        const msgEl = document.getElementById('confirmMessage');
+
+        titleEl.textContent = titleText;
+        msgEl.textContent = msgText;
+        btnOk.textContent = okLabel;
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const cleanup = () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          btnOk.removeEventListener('click', handleOk);
+          btnCancel.removeEventListener('click', handleCancel);
+        };
+
+        const handleOk = () => {
+          cleanup();
+          onConfirm();
+        };
+        const handleCancel = () => cleanup();
+
+        btnOk.addEventListener('click', handleOk);
+        btnCancel.addEventListener('click', handleCancel);
+      }
+
+      // ============================================================
+      // GESTIONE REGISTRO E LIMITE ANNUALE 18H
+      // ============================================================
+      function getRegisteredArt37MinutesForYear(yearStr) {
+        return historyRecords
+          .filter((rec) => rec.date && rec.date.startsWith(`${yearStr}-`))
+          .reduce((acc, rec) => acc + (Number(rec.art37Min) || 0), 0);
+      }
+
+      function upsertDayRecord(day) {
+        const dateISO = day.date || toISODate(new Date());
+        const dayName = getDayNameFromISO(dateISO);
+        const calc = calculateDay(day);
+        const record = {
+          id: `${dateISO}_${day.id}`,
+          date: dateISO,
+          dayName: dayName,
+          type: day.isRientro ? 'Rientro' : 'Standard',
+          entry: day.entry,
+          exit: calc.exitTime,
+          workMin: calc.workMin,
+          law104Min: calc.deduct104,
+          art37Min: calc.deductArt37,
+        };
+
+        // Sovrascrive se esiste già un record per la stessa data
+        const existingIndex = historyRecords.findIndex((r) => r.date === dateISO);
+        if (existingIndex >= 0) {
+          historyRecords[existingIndex] = record;
+        } else {
+          historyRecords.push(record);
+        }
+
+        historyRecords.sort((a, b) => b.date.localeCompare(a.date));
+        saveHistory();
+        return { record, replaced: existingIndex >= 0 };
+      }
+
+      function updateLiveLimitWarning() {
+        const warningEl = document.getElementById('liveLimitWarning');
+        const warningTextEl = document.getElementById('liveLimitWarningText');
+        const day = state.days[0];
+        const dateISO = day.date || toISODate(new Date());
+        const yearStr = dateISO.slice(0, 4);
+
+        const registeredMin = getRegisteredArt37MinutesForYear(yearStr);
+        const calc = calculateDay(day);
+        const existing = historyRecords.find((r) => r.date === dateISO);
+        const prevMin = existing ? Number(existing.art37Min) || 0 : 0;
+        const additionalMin = calc.deductArt37 - prevMin;
+
+        const projectedMin = Math.max(0, registeredMin + additionalMin);
+        const diff = projectedMin - ANNUAL_ART37_LIMIT_MIN;
+
+        if (diff > 0) {
+          warningEl.className =
+            'rounded-2xl p-4 border flex items-start gap-3 text-sm bg-rose-50 border-rose-200 text-rose-800';
+          warningTextEl.innerHTML =
+            `<strong>Attenzione: limite annuo Art. 37 superato (${yearStr})!</strong> ` +
+            `Con il permesso inserito raggiungeresti <strong>${formatHHMM(projectedMin)}</strong> ` +
+            `su <strong>18:00</strong> annue (eccesso di <strong>${formatHHMM(diff)}</strong>).`;
+          warningEl.classList.remove('hidden');
+        } else if (projectedMin >= ANNUAL_ART37_LIMIT_MIN * 0.75) {
+          warningEl.className =
+            'rounded-2xl p-4 border flex items-start gap-3 text-sm bg-amber-50 border-amber-200 text-amber-800';
+          warningTextEl.innerHTML =
+            `<strong>Avviso plafond Art. 37 (${yearStr}):</strong> ` +
+            `Il totale previsto è <strong>${formatHHMM(projectedMin)} / 18:00</strong> ` +
+            `(residuo: <strong>${formatHHMM(ANNUAL_ART37_LIMIT_MIN - projectedMin)}</strong>).`;
+          warningEl.classList.remove('hidden');
+        } else {
+          warningEl.classList.add('hidden');
+        }
+      }
+
+      function updateHistoryBadge() {
+        const badge = document.getElementById('historyCountBadge');
+        if (badge) badge.textContent = historyRecords.length;
+      }
+
+      function populateYearSelect() {
+        const select = document.getElementById('historyYearSelect');
+        const currentYear = String(new Date().getFullYear());
+        const yearsSet = new Set([currentYear, selectedWeekMonday.slice(0, 4)]);
+        historyRecords.forEach((r) => {
+          if (r.date && r.date.length >= 4) yearsSet.add(r.date.slice(0, 4));
+        });
+        const sortedYears = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
+
+        if (!sortedYears.includes(selectedHistoryYear)) {
+          selectedHistoryYear = currentYear;
+        }
+
+        select.innerHTML = sortedYears
+          .map(
+            (y) =>
+              `<option value="${y}" ${y === selectedHistoryYear ? 'selected' : ''}>${y}</option>`
+          )
+          .join('');
+      }
+
+      function renderHistory() {
+        updateHistoryBadge();
+        populateYearSelect();
+
+        const yearRecords = historyRecords.filter(
+          (r) => r.date && r.date.startsWith(`${selectedHistoryYear}-`)
+        );
+
+        let sumArt37 = 0;
+        let sumWork = 0;
+        let sum104 = 0;
+
+        yearRecords.forEach((r) => {
+          sumArt37 += Number(r.art37Min) || 0;
+          sumWork += Number(r.workMin) || 0;
+          sum104 += Number(r.law104Min) || 0;
+        });
+
+        const remaining = ANNUAL_ART37_LIMIT_MIN - sumArt37;
+        const pct = Math.round((sumArt37 / ANNUAL_ART37_LIMIT_MIN) * 100);
+        const clampedPct = Math.min(100, Math.max(0, pct));
+
+        document.getElementById('plafondYearLabel').textContent = selectedHistoryYear;
+        document.getElementById('histArt37Used').textContent = formatHHMM(sumArt37);
+
+        const remEl = document.getElementById('histArt37Remaining');
+        remEl.textContent = remaining >= 0 ? formatHHMM(remaining) : `-${formatHHMM(Math.abs(remaining))}`;
+
+        const barEl = document.getElementById('plafondProgressBar');
+        const badgeEl = document.getElementById('plafondStatusBadge');
+        const alertEl = document.getElementById('plafondAlert');
+        document.getElementById('plafondPercentLabel').textContent = `${pct}% utilizzato`;
+
+        barEl.style.width = `${clampedPct}%`;
+
+        if (sumArt37 >= ANNUAL_ART37_LIMIT_MIN) {
+          barEl.className = 'h-full bg-rose-500 transition-all duration-300 rounded-full';
+          remEl.className = 'text-xl font-extrabold text-rose-600 mt-0.5';
+          badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+          badgeEl.textContent = sumArt37 > ANNUAL_ART37_LIMIT_MIN ? 'Limite superato!' : 'Limite raggiunto (18:00)';
+          alertEl.classList.remove('hidden');
+          alertEl.textContent =
+            sumArt37 > ANNUAL_ART37_LIMIT_MIN
+              ? `ATTENZIONE: hai superato il limite massimo annuo di 18:00 ore di permesso Art. 37 di ${formatHHMM(sumArt37 - ANNUAL_ART37_LIMIT_MIN)}!`
+              : 'ATTENZIONE: hai raggiunto esattamente il limite massimo annuo di 18:00 ore di permesso Art. 37.';
+        } else if (pct >= 75) {
+          barEl.className = 'h-full bg-amber-500 transition-all duration-300 rounded-full';
+          remEl.className = 'text-xl font-extrabold text-amber-600 mt-0.5';
+          badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+          badgeEl.textContent = 'Attenzione (≥ 75%)';
+          alertEl.classList.add('hidden');
+        } else {
+          barEl.className = 'h-full bg-emerald-500 transition-all duration-300 rounded-full';
+          remEl.className = 'text-xl font-extrabold text-emerald-600 mt-0.5';
+          badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+          badgeEl.textContent = 'Entro il limite';
+          alertEl.classList.add('hidden');
+        }
+
+        // Tabella righe
+        const tbody = document.getElementById('historyTableBody');
+        const emptyState = document.getElementById('historyEmptyState');
+        document.getElementById('tableRowsCount').textContent =
+          `${yearRecords.length} ${yearRecords.length === 1 ? 'riga' : 'righe'}`;
+
+        if (yearRecords.length === 0) {
+          tbody.innerHTML = '';
+          emptyState.classList.remove('hidden');
+          return;
+        }
+
+        emptyState.classList.add('hidden');
+        tbody.innerHTML = yearRecords
+          .map(
+            (r) => `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">${formatDateIT(r.date)}</td>
+              <td class="px-4 py-3 text-slate-700 whitespace-nowrap">${r.dayName}</td>
+              <td class="px-4 py-3 whitespace-nowrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${
+                  r.type === 'Rientro'
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-slate-100 text-slate-700'
+                }">${r.type}</span>
+              </td>
+              <td class="px-4 py-3 text-slate-700 font-medium whitespace-nowrap">${r.entry}</td>
+              <td class="px-4 py-3 text-emerald-700 font-bold whitespace-nowrap">${r.exit}</td>
+              <td class="px-4 py-3 text-slate-800 font-medium whitespace-nowrap">${formatDuration(r.workMin)}</td>
+              <td class="px-4 py-3 text-indigo-700 font-medium whitespace-nowrap">${formatHHMM(r.law104Min)}</td>
+              <td class="px-4 py-3 font-bold whitespace-nowrap ${
+                r.art37Min > 0 ? 'text-amber-600' : 'text-slate-400'
+              }">${formatHHMM(r.art37Min)}</td>
+              <td class="px-4 py-3 text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  data-delete-date="${r.date}"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                  title="Elimina riga"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                  Elimina
+                </button>
+              </td>
+            </tr>
+          `
+          )
+          .join('');
+      }
+
+      function exportHistoryCsv() {
+        const yearRecords = historyRecords
+          .filter((r) => r.date && r.date.startsWith(`${selectedHistoryYear}-`))
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        if (yearRecords.length === 0) {
+          showToast('Nessun dato da esportare per questo anno');
+          return;
+        }
+
+        const header = [
+          'Data',
+          'Giorno',
+          'Tipo',
+          'Ingresso',
+          'Uscita',
+          'Ore Lavoro',
+          'Legge 104',
+          'Permesso Art. 37',
+        ];
+        const rows = yearRecords.map((r) => [
+          formatDateIT(r.date),
+          r.dayName,
+          r.type,
+          r.entry,
+          r.exit,
+          formatHHMM(r.workMin),
+          formatHHMM(r.law104Min),
+          formatHHMM(r.art37Min),
+        ]);
+
+        const csvContent =
+          [header, ...rows].map((row) => row.join(';')).join('\n');
+        const blob = new Blob(['\uFEFF' + csvContent], {
+          type: 'text/csv;charset=utf-8;',
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `registro_orari_104_art37_${selectedHistoryYear}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast(`CSV ${selectedHistoryYear} esportato`);
+      }
+
+      /** Scarica un backup locale completo in formato JSON. */
+      function downloadLocalBackup() {
+        try {
+          const payload = {
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            state,
+            historyRecords,
+          };
+          const jsonStr = JSON.stringify(payload, null, 2);
+          const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          const stamp = toISODate(new Date());
+          link.href = url;
+          link.download = `backup_orari_104_art37_${stamp}.json`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          showToast('Backup locale JSON scaricato');
+        } catch (err) {
+          console.error('Errore durante il backup JSON:', err);
+          showToast('Errore nella creazione del backup');
+        }
+      }
+
+      /** Ripristina stato e registro storico da un file JSON selezionato. */
+      function restoreLocalBackup(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (evt) {
+          try {
+            // Rimuove eventuale BOM UTF-8 e spazi superflui
+            const rawText = String(evt.target.result || '').replace(/^\uFEFF/, '').trim();
+            if (!rawText) {
+              showToast('Il file selezionato è vuoto');
+              return;
+            }
+            const parsed = JSON.parse(rawText);
+            const records = Array.isArray(parsed)
+              ? parsed
+              : parsed && Array.isArray(parsed.historyRecords)
+                ? parsed.historyRecords
+                : null;
+
+            if (!records) {
+              showToast('File di backup non valido');
+              return;
+            }
+
+            historyRecords = records;
+            historyRecords.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            saveHistory();
+
+            if (parsed && parsed.state && Array.isArray(parsed.state.days) && parsed.state.days.length > 0) {
+              const first = parsed.state.days[0];
+              const dateISO = first.date || toISODate(new Date());
+              state = {
+                days: [
+                  {
+                    id: 0,
+                    date: dateISO,
+                    name: getDayNameFromISO(dateISO),
+                    entry: first.entry || '07:45',
+                    has104: typeof first.has104 === 'boolean' ? first.has104 : true,
+                    isRientro: Boolean(first.isRientro),
+                    art37Hours: Number(first.art37Hours) || 0,
+                    art37Minutes: Number(first.art37Minutes) || 0,
+                  },
+                ],
+              };
+              saveState();
+            }
+
+            // Seleziona automaticamente l'anno del record più recente ripristinato
+            if (historyRecords.length > 0 && historyRecords[0].date && historyRecords[0].date.length >= 4) {
+              selectedHistoryYear = historyRecords[0].date.slice(0, 4);
+            }
+
+            renderDays();
+            renderHistory();
+            showToast(`Backup ripristinato (${historyRecords.length} giornate)`);
+          } catch (err) {
+            console.error('Errore durante il ripristino JSON:', err);
+            showToast('Errore: file JSON non leggibile');
+          } finally {
+            const inputEl = document.getElementById('restoreFileInput');
+            if (inputEl) inputEl.value = '';
+          }
+        };
+        reader.onerror = function () {
+          showToast('Impossibile leggere il file selezionato');
+          const inputEl = document.getElementById('restoreFileInput');
+          if (inputEl) inputEl.value = '';
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      // ============================================================
+      // RENDERING DELL'INTERFACCIA
+      // ============================================================
+      const daysContainer = document.getElementById('daysContainer');
+      const totalArt37El = document.getElementById('totalArt37');
+      const totalArt37YearEl = document.getElementById('totalArt37Year');
+      const totalArt37RemainingEl = document.getElementById('totalArt37Remaining');
+      const totalArt37RemainingSubEl = document.getElementById('totalArt37RemainingSub');
+
+      function updateSummary() {
+        const day = state.days[0];
+        const dateISO = day.date || toISODate(new Date());
+        const yearStr = dateISO.slice(0, 4);
+        const calc = calculateDay(day);
+
+        // Totali annuali previsti (registro + modifica/inserimento del giorno corrente)
+        const yearRecords = historyRecords.filter(
+          (r) => r.date && r.date.startsWith(`${yearStr}-`) && r.date !== dateISO
+        );
+        const regArt37 = yearRecords.reduce((acc, r) => acc + (Number(r.art37Min) || 0), 0);
+
+        const projArt37 = regArt37 + calc.deductArt37;
+        const remainingMin = ANNUAL_ART37_LIMIT_MIN - projArt37;
+
+        // Visualizza i TOTALI annuali come valori principali
+        totalArt37El.textContent = formatHHMM(projArt37);
+
+        // Sottotitoli informativi
+        totalArt37YearEl.textContent = `Su 18:00 annue (${yearStr})`;
+
+        if (remainingMin < 0) {
+          totalArt37RemainingEl.textContent = `-${formatHHMM(Math.abs(remainingMin))}`;
+          totalArt37RemainingEl.className = 'text-base sm:text-lg font-extrabold text-rose-600 leading-tight mt-0.5';
+          totalArt37RemainingSubEl.textContent = `Limite superato (${yearStr})`;
+        } else {
+          totalArt37RemainingEl.textContent = formatHHMM(remainingMin);
+          totalArt37RemainingEl.className =
+            projArt37 >= ANNUAL_ART37_LIMIT_MIN * 0.75
+              ? 'text-base sm:text-lg font-extrabold text-amber-600 leading-tight mt-0.5'
+              : 'text-base sm:text-lg font-extrabold text-emerald-600 leading-tight mt-0.5';
+          totalArt37RemainingSubEl.textContent = `Su 18:00 annue (${yearStr})`;
+        }
+
+        updateLiveLimitWarning();
+      }
+
+      function updateDayCardUI(dayId) {
+        const day = state.days[dayId];
+        const card = document.querySelector(`[data-day-card="${dayId}"]`);
+        if (!card) return;
+
+        const calc = calculateDay(day);
+
+        // Stile bordo/sfondo se è rientro
+        if (day.isRientro) {
+          card.className =
+            'bg-amber-50/40 rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-amber-300/80 transition-all';
+        } else {
+          card.className =
+            'bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 hover:border-slate-300 transition-all';
+        }
+
+        // Nome giorno e badge Rientro
+        const nameEl = card.querySelector(`[data-day-name="${dayId}"]`);
+        if (nameEl) nameEl.textContent = day.name;
+
+        const badge = card.querySelector(`[data-badge="${dayId}"]`);
+        if (badge) {
+          badge.classList.toggle('hidden', !day.isRientro);
+        }
+
+        // Orario di uscita e riepilogo
+        const exitEl = card.querySelector(`[data-exit="${dayId}"]`);
+        const workEl = card.querySelector(`[data-work="${dayId}"]`);
+        const noteEl = card.querySelector(`[data-note="${dayId}"]`);
+
+        if (exitEl) exitEl.textContent = calc.exitTime;
+        if (workEl) workEl.textContent = formatDuration(calc.workMin);
+        if (noteEl) {
+          noteEl.textContent = calc.note;
+          noteEl.className = calc.breakApplied
+            ? 'text-xs text-amber-700 font-medium mt-1'
+            : 'text-xs text-slate-500 mt-1';
+        }
+
+        updateSummary();
+      }
+
+      function renderDays() {
+        daysContainer.innerHTML = '';
+        const day = state.days[0];
+        const calc = calculateDay(day);
+        const dayDateISO = day.date || toISODate(new Date());
+        const card = document.createElement('article');
+        card.setAttribute('data-day-card', day.id);
+        card.className = day.isRientro
+          ? 'bg-amber-50/40 rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-amber-300/80 transition-all'
+          : 'bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 hover:border-slate-300 transition-all';
+
+        card.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            <!-- Data + Nome Giorno + Toggle Rientro -->
+            <div class="lg:col-span-3 flex flex-col gap-2.5">
+              <div class="flex items-center gap-2">
+                <h2 data-day-name="${day.id}" class="text-lg font-bold text-slate-900">${day.name}</h2>
+                <span
+                  data-badge="${day.id}"
+                  class="${day.isRientro ? '' : 'hidden'} inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300"
+                >
+                  Rientro (10h)
+                </span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
+                  Data
+                </label>
+                <input
+                  type="date"
+                  data-action="date"
+                  data-id="${day.id}"
+                  value="${dayDateISO}"
+                  aria-label="Data giornata lavorativa"
+                  class="w-full px-3 py-2 text-sm font-medium text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer"
+                />
+              </div>
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  data-action="rientro"
+                  data-id="${day.id}"
+                  ${day.isRientro ? 'checked' : ''}
+                  class="w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                />
+                <span class="text-xs font-semibold text-slate-700">Giorno di rientro (10h)</span>
+              </label>
+            </div>
+
+            <!-- Controlli: Ingresso, 104, Art. 37 -->
+            <div class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <!-- Ingresso -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
+                  Ingresso
+                </label>
+                <input
+                  type="time"
+                  data-action="entry"
+                  data-id="${day.id}"
+                  value="${day.entry}"
+                  aria-label="Orario di ingresso"
+                  class="w-full px-3 py-2 text-sm font-semibold text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer"
+                />
+              </div>
+
+              <!-- Legge 104 (-2h) -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
+                  Legge 104
+                </label>
+                <label class="w-full flex items-center justify-between px-3 py-2 bg-white border border-slate-300 rounded-xl cursor-pointer hover:border-indigo-400 transition select-none">
+                  <span class="text-sm font-medium text-slate-700">-2h 00m</span>
+                  <input
+                    type="checkbox"
+                    data-action="law104"
+                    data-id="${day.id}"
+                    ${day.has104 ? 'checked' : ''}
+                    class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              <!-- Permesso Art. 37 -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
+                  Permesso Art. 37
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <div class="relative flex-1">
+                    <select
+                      data-action="art37h"
+                      data-id="${day.id}"
+                      aria-label="Ore permesso Art. 37"
+                      class="w-full pl-2.5 pr-1 py-2 text-sm font-medium text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer"
+                    >
+                      ${[0, 1, 2, 3, 4, 5, 6, 7, 8]
+                        .map(
+                          (h) =>
+                            `<option value="${h}" ${
+                              Number(day.art37Hours) === h ? 'selected' : ''
+                            }>${String(h).padStart(2, '0')}h</option>`
+                        )
+                        .join('')}
+                    </select>
+                  </div>
+                  <div class="relative flex-1">
+                    <select
+                      data-action="art37m"
+                      data-id="${day.id}"
+                      aria-label="Minuti permesso Art. 37"
+                      class="w-full pl-2.5 pr-1 py-2 text-sm font-medium text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer"
+                    >
+                      ${[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
+                        .map(
+                          (m) =>
+                            `<option value="${m}" ${
+                              Number(day.art37Minutes) === m ? 'selected' : ''
+                            }>${String(m).padStart(2, '0')}m</option>`
+                        )
+                        .join('')}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Uscita & Salva -->
+            <div class="lg:col-span-3 flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between bg-slate-50 lg:bg-transparent p-3 lg:p-0 rounded-xl border border-slate-200/70 lg:border-0 gap-2">
+              <div class="w-full flex sm:flex-col lg:flex-row items-baseline justify-between lg:justify-end gap-2.5">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Uscita</span>
+                <span
+                  data-exit="${day.id}"
+                  class="text-2xl sm:text-3xl font-extrabold tracking-tight text-emerald-600"
+                >
+                  ${calc.exitTime}
+                </span>
+              </div>
+              <div class="text-left sm:text-right w-full">
+                <p class="text-xs font-semibold text-slate-700">
+                  Lavoro effettivo: <span data-work="${day.id}" class="text-indigo-700">${formatDuration(calc.workMin)}</span>
+                </p>
+                <p
+                  data-note="${day.id}"
+                  class="text-xs ${calc.breakApplied ? 'text-amber-700 font-medium' : 'text-slate-500'} mt-0.5"
+                >
+                  ${calc.note}
+                </p>
+              </div>
+              <button
+                type="button"
+                data-action="save-day"
+                data-id="${day.id}"
+                class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.98] transition shadow-sm cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                Salva nel Registro
+              </button>
+            </div>
+          </div>
+        `;
+
+        daysContainer.appendChild(card);
+        updateSummary();
+      }
+
+      // ============================================================
+      // SWITCH SCHEDE (TAB)
+      // ============================================================
+      const tabCalcBtn = document.getElementById('tabCalcBtn');
+      const tabHistoryBtn = document.getElementById('tabHistoryBtn');
+      const tabCalcPanel = document.getElementById('tabCalcPanel');
+      const tabHistoryPanel = document.getElementById('tabHistoryPanel');
+
+      function switchTab(tab) {
+        const isCalc = tab === 'calc';
+        tabCalcPanel.classList.toggle('hidden', !isCalc);
+        tabHistoryPanel.classList.toggle('hidden', isCalc);
+
+        if (isCalc) {
+          tabCalcBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white text-zinc-900 shadow-xs transition cursor-pointer';
+          tabHistoryBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-zinc-600 hover:text-zinc-900 transition cursor-pointer';
+          tabCalcBtn.setAttribute('aria-selected', 'true');
+          tabHistoryBtn.setAttribute('aria-selected', 'false');
+          updateLiveLimitWarning();
+        } else {
+          tabHistoryBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white text-zinc-900 shadow-xs transition cursor-pointer';
+          tabCalcBtn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-zinc-600 hover:text-zinc-900 transition cursor-pointer';
+          tabHistoryBtn.setAttribute('aria-selected', 'true');
+          tabCalcBtn.setAttribute('aria-selected', 'false');
+          renderHistory();
+        }
+      }
+
+      tabCalcBtn.addEventListener('click', () => switchTab('calc'));
+      tabHistoryBtn.addEventListener('click', () => switchTab('history'));
+
+      // ============================================================
+      // EVENT LISTENERS (Delegazione su daysContainer)
+      // ============================================================
+      daysContainer.addEventListener('input', handleDayChange);
+      daysContainer.addEventListener('change', handleDayChange);
+      daysContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action="save-day"]');
+        if (!btn) return;
+        const id = parseInt(btn.getAttribute('data-id'), 10);
+        const day = state.days[id];
+        if (!day) return;
+        const { record, replaced } = upsertDayRecord(day);
+        updateHistoryBadge();
+        updateLiveLimitWarning();
+        triggerCloudSyncIfConnected();
+        showToast(
+          replaced
+            ? `${day.name} (${formatDateIT(record.date)}) aggiornato nel registro`
+            : `${day.name} (${formatDateIT(record.date)}) salvato nel registro`
+        );
+      });
+
+      function handleDayChange(e) {
+        const target = e.target;
+        const action = target.getAttribute('data-action');
+        if (!action) return;
+
+        const id = parseInt(target.getAttribute('data-id'), 10);
+        const day = state.days[id];
+        if (!day) return;
+
+        if (action === 'entry') {
+          day.entry = target.value || '07:45';
+        } else if (action === 'date') {
+          day.date = target.value || toISODate(new Date());
+          day.name = getDayNameFromISO(day.date);
+          day.isRientro = day.name === 'Giovedì';
+        } else if (action === 'law104') {
+          day.has104 = target.checked;
+        } else if (action === 'rientro') {
+          day.isRientro = target.checked;
+        } else if (action === 'art37h') {
+          const val = parseInt(target.value, 10);
+          day.art37Hours = Number.isNaN(val) ? 0 : Math.max(0, Math.min(8, val));
+        } else if (action === 'art37m') {
+          const val = parseInt(target.value, 10);
+          day.art37Minutes = Number.isNaN(val) ? 0 : Math.max(0, Math.min(55, val));
+        }
+
+        saveState();
+        updateDayCardUI(id);
+        triggerCloudSyncIfConnected();
+      }
+
+      // Anno nello storico
+      document.getElementById('historyYearSelect').addEventListener('change', (e) => {
+        selectedHistoryYear = e.target.value;
+        renderHistory();
+      });
+
+      // Esporta CSV
+      document.getElementById('btnExportCsv').addEventListener('click', exportHistoryCsv);
+
+      // Backup e Ripristino Locale (JSON)
+      document.getElementById('btnBackupJson').addEventListener('click', downloadLocalBackup);
+      const restoreFileInput = document.getElementById('restoreFileInput');
+      document.getElementById('btnRestoreJson').addEventListener('click', () => {
+        restoreFileInput.click();
+      });
+      restoreFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) restoreLocalBackup(file);
+      });
+
+      // Svuota Registro
+      document.getElementById('btnClearHistory').addEventListener('click', () => {
+        openConfirmModal(
+          () => {
+            historyRecords = [];
+            saveHistory();
+            renderHistory();
+            updateLiveLimitWarning();
+            triggerCloudSyncIfConnected();
+            showToast('Registro storico svuotato');
+          },
+          'Svuota Registro',
+          'Sei sicuro di voler eliminare tutte le giornate registrate nello storico?',
+          'Svuota tutto'
+        );
+      });
+
+      // Elimina singola riga nello storico
+      document.getElementById('historyTableBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-delete-date]');
+        if (!btn) return;
+        const dateISO = btn.getAttribute('data-delete-date');
+        historyRecords = historyRecords.filter((r) => r.date !== dateISO);
+        saveHistory();
+        renderHistory();
+        updateLiveLimitWarning();
+        triggerCloudSyncIfConnected();
+        showToast(`Giornata del ${formatDateIT(dateISO)} eliminata`);
+      });
+
+      // Avvio iniziale
+      updateHistoryBadge();
+      renderDays();
+    })();
+  </script>
+</body>
+</html>
