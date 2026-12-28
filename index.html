@@ -155,23 +155,11 @@
     <!-- SCHEDA 1: CALCOLO SETTIMANALE                                -->
     <!-- ============================================================ -->
     <div id="tabCalcPanel" class="space-y-4">
-      <!-- Avviso dinamico superamento 18h annue -->
-      <div
-        id="liveLimitWarning"
-        class="hidden rounded-xl p-3.5 border flex items-start gap-2.5 text-xs sm:text-sm"
-        role="alert"
-      >
-        <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-        </svg>
-        <div id="liveLimitWarningText"></div>
-      </div>
-
-      <!-- Riepilogo Annuale (Solo Permessi Art. 37 Richiesti e Residui) -->
+      <!-- Riepilogo Annuale (Solo Permessi Richiesti e Residui) -->
       <section aria-label="Riepilogo annuale" class="grid grid-cols-2 gap-3">
         <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-zinc-200/90 flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <p class="text-[11px] font-medium text-zinc-500 truncate">Art. 37 Richiesto</p>
+            <p id="totalArtLabel" class="text-[11px] font-medium text-zinc-500 truncate">Art. 37 Richiesto</p>
             <p id="totalArt37" class="text-xl sm:text-2xl font-bold text-zinc-900 tabular-nums tracking-tight mt-0.5">00:00</p>
             <p id="totalArt37Year" class="text-[11px] text-zinc-400 truncate mt-0.5">Su 18:00 annue</p>
           </div>
@@ -184,7 +172,7 @@
 
         <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-zinc-200/90 flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <p class="text-[11px] font-medium text-zinc-500 truncate">Art. 37 Residuo</p>
+            <p id="totalArtRemainingLabel" class="text-[11px] font-medium text-zinc-500 truncate">Art. 37 Residuo</p>
             <p id="totalArt37Remaining" class="text-xl sm:text-2xl font-bold text-emerald-600 tabular-nums tracking-tight mt-0.5">18:00</p>
             <p id="totalArt37RemainingSub" class="text-[11px] text-zinc-400 truncate mt-0.5">Su 18:00 annue</p>
           </div>
@@ -198,22 +186,45 @@
 
       <!-- Riga unica di inserimento giornaliero -->
       <section id="daysContainer" aria-label="Inserimento giornata lavorativa" class="space-y-3"></section>
+
+      <!-- Avviso live superamento limite 18h -->
+      <div
+        id="liveLimitWarning"
+        class="hidden rounded-2xl p-4 border flex items-start gap-3 text-sm"
+        role="alert"
+      >
+        <span id="liveLimitWarningText"></span>
+      </div>
     </div>
 
     <!-- ============================================================ -->
     <!-- SCHEDA 2: REGISTRO & STORICO (MAX 18H)                       -->
     <!-- ============================================================ -->
     <div id="tabHistoryPanel" class="hidden space-y-4">
-      <!-- Controlli Anno + Azioni -->
+      <!-- Controlli Anno + Filtro Articolo + Azioni -->
       <section class="bg-white rounded-2xl p-3.5 sm:p-4 border border-zinc-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
-          <label for="historyYearSelect" class="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            Anno
-          </label>
-          <select
-            id="historyYearSelect"
-            class="px-3 py-1.5 text-sm font-semibold text-zinc-900 bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/10 cursor-pointer"
-          ></select>
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2">
+            <label for="historyYearSelect" class="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+              Anno
+            </label>
+            <select
+              id="historyYearSelect"
+              class="px-3 py-1.5 text-sm font-semibold text-zinc-900 bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/10 cursor-pointer"
+            ></select>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="historyArticleSelect" class="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+              Articolo
+            </label>
+            <select
+              id="historyArticleSelect"
+              class="px-3 py-1.5 text-sm font-semibold text-zinc-900 bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/10 cursor-pointer"
+            >
+              <option value="37">Art. 37</option>
+              <option value="40">Art. 40</option>
+            </select>
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -274,12 +285,12 @@
         </div>
       </section>
 
-      <!-- Card Avanzamento Limite Annuale 18 Ore Art. 37 -->
+      <!-- Card Avanzamento Limite Annuale 18 Ore Art. 37 / 40 -->
       <section class="bg-white rounded-2xl p-4 sm:p-5 border border-zinc-200/90 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 class="text-sm sm:text-base font-bold text-zinc-900">
-              Plafond Annuale Art. 37 (<span id="plafondYearLabel">2026</span>)
+              Plafond Annuale <span id="plafondArticleLabel">Art. 37</span> (<span id="plafondYearLabel">2026</span>)
             </h2>
             <p class="text-xs text-zinc-500">Limite massimo: <strong>18:00 ore annue</strong></p>
           </div>
@@ -314,10 +325,10 @@
           role="alert"
         ></div>
 
-        <!-- KPI Annuali (Solo Permessi Art. 37 Richiesti e Residui) -->
+        <!-- KPI Annuali (Solo Permessi Richiesti e Residui) -->
         <div class="grid grid-cols-2 gap-3 pt-1">
           <div class="bg-zinc-50 rounded-xl p-3 border border-zinc-200/70">
-            <p class="text-[11px] font-medium text-zinc-500">Art. 37 Richiesto</p>
+            <p id="histArtUsedLabel" class="text-[11px] font-medium text-zinc-500">Art. 37 Richiesto</p>
             <p id="histArt37Used" class="text-lg sm:text-xl font-bold text-zinc-900 tabular-nums mt-0.5">00:00</p>
           </div>
           <div class="bg-zinc-50 rounded-xl p-3 border border-zinc-200/70">
@@ -330,7 +341,7 @@
       <!-- Tabella Storico -->
       <section class="bg-white rounded-2xl border border-zinc-200/90 overflow-hidden">
         <div class="px-4 sm:px-5 py-3.5 border-b border-zinc-100 flex items-center justify-between">
-          <h3 class="text-sm font-bold text-zinc-900">Giornate Registrate</h3>
+          <h3 class="text-sm font-bold text-zinc-900">Giornate Registrate (<span id="tableArticleLabel">Art. 37</span>)</h3>
           <span id="tableRowsCount" class="text-[11px] font-medium text-zinc-400">0 righe</span>
         </div>
 
@@ -345,7 +356,7 @@
                 <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Uscita</th>
                 <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Lavoro</th>
                 <th class="px-4 py-2.5 font-semibold whitespace-nowrap">104</th>
-                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Art. 37</th>
+                <th id="tableArtHeader" class="px-4 py-2.5 font-semibold whitespace-nowrap">Art. 37</th>
                 <th class="px-4 py-2.5 font-semibold text-right whitespace-nowrap">Azioni</th>
               </tr>
             </thead>
@@ -462,6 +473,7 @@
               entry: '07:45',
               has104: true,
               isRientro: dayName === 'Giovedì',
+              artType: '37',
               art37Hours: 0,
               art37Minutes: 0,
             },
@@ -489,6 +501,7 @@
                 entry: first.entry || '07:45',
                 has104: typeof first.has104 === 'boolean' ? first.has104 : true,
                 isRientro: Boolean(first.isRientro),
+                artType: first.artType === '40' ? '40' : '37',
                 art37Hours: Number(first.art37Hours) || 0,
                 art37Minutes: Number(first.art37Minutes) || 0,
               },
@@ -570,14 +583,17 @@
           cloudStatusText.textContent = message || `${googleUserEmail || 'Google'}`;
           btnGoogleLogin.classList.add('hidden');
           btnGoogleLogout.classList.remove('hidden');
+          googleClientIdInput.classList.add('hidden');
         } else if (status === 'syncing') {
           cloudStatusDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0';
           cloudStatusText.textContent = message || 'Sync...';
+          googleClientIdInput.classList.add('hidden');
         } else {
           cloudStatusDot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-400 shrink-0';
           cloudStatusText.textContent = message || 'Offline';
           btnGoogleLogin.classList.remove('hidden');
           btnGoogleLogout.classList.add('hidden');
+          googleClientIdInput.classList.remove('hidden');
         }
       }
 
@@ -700,8 +716,9 @@
             cloudFileId = await findCloudFileId();
           }
 
+          let res;
           if (cloudFileId) {
-            const res = await fetch(
+            res = await fetch(
               `https://www.googleapis.com/upload/drive/v3/files/${cloudFileId}?uploadType=media`,
               {
                 method: 'PATCH',
@@ -712,8 +729,13 @@
                 body: payload,
               }
             );
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-          } else {
+            // Se il file non esiste più su Drive, lo ricrea
+            if (res.status === 404) {
+              cloudFileId = null;
+            }
+          }
+
+          if (!cloudFileId) {
             const boundary = '-------calcoloOrarioBoundary';
             const metadata = JSON.stringify({
               name: CLOUD_FILE_NAME,
@@ -727,7 +749,7 @@
               `Content-Type: application/json\r\n\r\n` +
               `${payload}\r\n` +
               `--${boundary}--`;
-            const res = await fetch(
+            res = await fetch(
               'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
               {
                 method: 'POST',
@@ -738,9 +760,15 @@
                 body,
               }
             );
-            if (!res.ok) throw new Error('HTTP ' + res.status);
+            if (!res.ok) {
+              const errText = await res.text().catch(() => '');
+              throw new Error(`HTTP ${res.status}${errText ? ' - ' + errText.slice(0, 80) : ''}`);
+            }
             const created = await res.json();
             cloudFileId = created.id || null;
+          } else if (res && !res.ok) {
+            const errText = await res.text().catch(() => '');
+            throw new Error(`HTTP ${res.status}${errText ? ' - ' + errText.slice(0, 80) : ''}`);
           }
 
           const ora = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
@@ -748,8 +776,15 @@
           if (isManual) showToast('Backup su Google Cloud completato');
         } catch (err) {
           console.error('Errore sync cloud:', err);
-          updateCloudUI('connected', 'Errore sincronizzazione');
-          if (isManual) showToast('Errore durante il backup su Cloud');
+          const msg = err && err.message ? err.message : 'Errore sincronizzazione';
+          if (msg.includes('401')) {
+            googleAccessToken = null;
+            updateCloudUI('disconnected', 'Sessione scaduta');
+            showToast('Sessione Google scaduta: accedi di nuovo');
+          } else {
+            updateCloudUI('connected', 'Errore sync');
+            showToast(`Errore sync: ${msg}`);
+          }
         } finally {
           isSyncingCloud = false;
         }
@@ -909,6 +944,7 @@
 
       let selectedWeekMonday = getCurrentWeekMondayISO();
       let selectedHistoryYear = String(new Date().getFullYear());
+      let selectedHistoryArticle = '37';
       function openConfirmModal(onConfirm, titleText = 'Conferma Reset', msgText = 'Vuoi ripristinare tutti i valori predefiniti della settimana?', okLabel = 'Ripristina') {
         const modal = document.getElementById('confirmModal');
         const btnOk = document.getElementById('confirmOk');
@@ -943,21 +979,26 @@
       // ============================================================
       // GESTIONE REGISTRO E LIMITE ANNUALE 18H
       // ============================================================
-      function getRegisteredArt37MinutesForYear(yearStr) {
+      function getRegisteredArtMinutesForYear(yearStr, artType = '37') {
         return historyRecords
-          .filter((rec) => rec.date && rec.date.startsWith(`${yearStr}-`))
+          .filter((rec) => {
+            const recArt = rec.artType || '37';
+            return rec.date && rec.date.startsWith(`${yearStr}-`) && recArt === artType;
+          })
           .reduce((acc, rec) => acc + (Number(rec.art37Min) || 0), 0);
       }
 
       function upsertDayRecord(day) {
         const dateISO = day.date || toISODate(new Date());
         const dayName = getDayNameFromISO(dateISO);
+        const artType = day.artType === '40' ? '40' : '37';
         const calc = calculateDay(day);
         const record = {
-          id: `${dateISO}_${day.id}`,
+          id: `${dateISO}_${artType}_${day.id}`,
           date: dateISO,
           dayName: dayName,
           type: day.isRientro ? 'Rientro' : 'Standard',
+          artType: artType,
           entry: day.entry,
           exit: calc.exitTime,
           workMin: calc.workMin,
@@ -965,8 +1006,10 @@
           art37Min: calc.deductArt37,
         };
 
-        // Sovrascrive se esiste già un record per la stessa data
-        const existingIndex = historyRecords.findIndex((r) => r.date === dateISO);
+        // Sovrascrive se esiste già un record per la stessa data e lo stesso articolo
+        const existingIndex = historyRecords.findIndex(
+          (r) => r.date === dateISO && (r.artType || '37') === artType
+        );
         if (existingIndex >= 0) {
           historyRecords[existingIndex] = record;
         } else {
@@ -981,13 +1024,17 @@
       function updateLiveLimitWarning() {
         const warningEl = document.getElementById('liveLimitWarning');
         const warningTextEl = document.getElementById('liveLimitWarningText');
+        if (!warningEl || !warningTextEl) return;
         const day = state.days[0];
+        const artType = day.artType === '40' ? '40' : '37';
         const dateISO = day.date || toISODate(new Date());
         const yearStr = dateISO.slice(0, 4);
 
-        const registeredMin = getRegisteredArt37MinutesForYear(yearStr);
+        const registeredMin = getRegisteredArtMinutesForYear(yearStr, artType);
         const calc = calculateDay(day);
-        const existing = historyRecords.find((r) => r.date === dateISO);
+        const existing = historyRecords.find(
+          (r) => r.date === dateISO && (r.artType || '37') === artType
+        );
         const prevMin = existing ? Number(existing.art37Min) || 0 : 0;
         const additionalMin = calc.deductArt37 - prevMin;
 
@@ -998,7 +1045,7 @@
           warningEl.className =
             'rounded-2xl p-4 border flex items-start gap-3 text-sm bg-rose-50 border-rose-200 text-rose-800';
           warningTextEl.innerHTML =
-            `<strong>Attenzione: limite annuo Art. 37 superato (${yearStr})!</strong> ` +
+            `<strong>Attenzione: limite annuo Art. ${artType} superato (${yearStr})!</strong> ` +
             `Con il permesso inserito raggiungeresti <strong>${formatHHMM(projectedMin)}</strong> ` +
             `su <strong>18:00</strong> annue (eccesso di <strong>${formatHHMM(diff)}</strong>).`;
           warningEl.classList.remove('hidden');
@@ -1006,7 +1053,7 @@
           warningEl.className =
             'rounded-2xl p-4 border flex items-start gap-3 text-sm bg-amber-50 border-amber-200 text-amber-800';
           warningTextEl.innerHTML =
-            `<strong>Avviso plafond Art. 37 (${yearStr}):</strong> ` +
+            `<strong>Avviso plafond Art. ${artType} (${yearStr}):</strong> ` +
             `Il totale previsto è <strong>${formatHHMM(projectedMin)} / 18:00</strong> ` +
             `(residuo: <strong>${formatHHMM(ANNUAL_ART37_LIMIT_MIN - projectedMin)}</strong>).`;
           warningEl.classList.remove('hidden');
@@ -1045,8 +1092,14 @@
         updateHistoryBadge();
         populateYearSelect();
 
+        const artSelectEl = document.getElementById('historyArticleSelect');
+        if (artSelectEl) artSelectEl.value = selectedHistoryArticle;
+
         const yearRecords = historyRecords.filter(
-          (r) => r.date && r.date.startsWith(`${selectedHistoryYear}-`)
+          (r) =>
+            r.date &&
+            r.date.startsWith(`${selectedHistoryYear}-`) &&
+            (r.artType || '37') === selectedHistoryArticle
         );
 
         let sumArt37 = 0;
@@ -1063,7 +1116,11 @@
         const pct = Math.round((sumArt37 / ANNUAL_ART37_LIMIT_MIN) * 100);
         const clampedPct = Math.min(100, Math.max(0, pct));
 
+        document.getElementById('plafondArticleLabel').textContent = `Art. ${selectedHistoryArticle}`;
         document.getElementById('plafondYearLabel').textContent = selectedHistoryYear;
+        document.getElementById('histArtUsedLabel').textContent = `Art. ${selectedHistoryArticle} Richiesto`;
+        document.getElementById('tableArticleLabel').textContent = `Art. ${selectedHistoryArticle}`;
+        document.getElementById('tableArtHeader').textContent = `Art. ${selectedHistoryArticle}`;
         document.getElementById('histArt37Used').textContent = formatHHMM(sumArt37);
 
         const remEl = document.getElementById('histArt37Remaining');
@@ -1084,8 +1141,8 @@
           alertEl.classList.remove('hidden');
           alertEl.textContent =
             sumArt37 > ANNUAL_ART37_LIMIT_MIN
-              ? `ATTENZIONE: hai superato il limite massimo annuo di 18:00 ore di permesso Art. 37 di ${formatHHMM(sumArt37 - ANNUAL_ART37_LIMIT_MIN)}!`
-              : 'ATTENZIONE: hai raggiunto esattamente il limite massimo annuo di 18:00 ore di permesso Art. 37.';
+              ? `ATTENZIONE: hai superato il limite massimo annuo di 18:00 ore di permesso Art. ${selectedHistoryArticle} di ${formatHHMM(sumArt37 - ANNUAL_ART37_LIMIT_MIN)}!`
+              : `ATTENZIONE: hai raggiunto esattamente il limite massimo annuo di 18:00 ore di permesso Art. ${selectedHistoryArticle}.`;
         } else if (pct >= 75) {
           barEl.className = 'h-full bg-amber-500 transition-all duration-300 rounded-full';
           remEl.className = 'text-xl font-extrabold text-amber-600 mt-0.5';
@@ -1309,18 +1366,28 @@
 
       function updateSummary() {
         const day = state.days[0];
+        const artType = day.artType === '40' ? '40' : '37';
         const dateISO = day.date || toISODate(new Date());
         const yearStr = dateISO.slice(0, 4);
         const calc = calculateDay(day);
 
         // Totali annuali previsti (registro + modifica/inserimento del giorno corrente)
         const yearRecords = historyRecords.filter(
-          (r) => r.date && r.date.startsWith(`${yearStr}-`) && r.date !== dateISO
+          (r) =>
+            r.date &&
+            r.date.startsWith(`${yearStr}-`) &&
+            (r.artType || '37') === artType &&
+            r.date !== dateISO
         );
         const regArt37 = yearRecords.reduce((acc, r) => acc + (Number(r.art37Min) || 0), 0);
 
         const projArt37 = regArt37 + calc.deductArt37;
         const remainingMin = ANNUAL_ART37_LIMIT_MIN - projArt37;
+
+        const artLabelEl = document.getElementById('totalArtLabel');
+        const artRemLabelEl = document.getElementById('totalArtRemainingLabel');
+        if (artLabelEl) artLabelEl.textContent = `Art. ${artType} Richiesto`;
+        if (artRemLabelEl) artRemLabelEl.textContent = `Art. ${artType} Residuo`;
 
         // Visualizza i TOTALI annuali come valori principali
         totalArt37El.textContent = formatHHMM(projArt37);
@@ -1458,28 +1525,28 @@
                   Legge 104
                 </label>
                 <label class="w-full flex items-center justify-between px-3 py-2 bg-white border border-slate-300 rounded-xl cursor-pointer hover:border-indigo-400 transition select-none">
-                  <span class="text-sm font-medium text-slate-700">-2h 00m</span>
-                  <input
-                    type="checkbox"
-                    data-action="law104"
-                    data-id="${day.id}"
-                    ${day.has104 ? 'checked' : ''}
-                    class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-                  />
-                </label>
-              </div>
-
-              <!-- Permesso Art. 37 -->
+              <!-- Permesso Art. 37 / 40 -->
               <div>
-                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
-                  Permesso Art. 37
-                </label>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                    Permesso
+                  </label>
+                  <select
+                    data-action="artType"
+                    data-id="${day.id}"
+                    aria-label="Seleziona articolo permesso"
+                    class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  >
+                    <option value="37" ${(day.artType || '37') === '37' ? 'selected' : ''}>Art. 37</option>
+                    <option value="40" ${day.artType === '40' ? 'selected' : ''}>Art. 40</option>
+                  </select>
+                </div>
                 <div class="flex items-center gap-1.5">
                   <div class="relative flex-1">
                     <select
                       data-action="art37h"
                       data-id="${day.id}"
-                      aria-label="Ore permesso Art. 37"
+                      aria-label="Ore permesso"
                       class="w-full pl-2.5 pr-1 py-2 text-sm font-medium text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer"
                     >
                       ${[0, 1, 2, 3, 4, 5, 6, 7, 8]
@@ -1496,7 +1563,7 @@
                     <select
                       data-action="art37m"
                       data-id="${day.id}"
-                      aria-label="Minuti permesso Art. 37"
+                      aria-label="Minuti permesso"
                       class="w-full pl-2.5 pr-1 py-2 text-sm font-medium text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer"
                     >
                       ${[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
@@ -1626,6 +1693,9 @@
           day.has104 = target.checked;
         } else if (action === 'rientro') {
           day.isRientro = target.checked;
+        } else if (action === 'artType') {
+          day.artType = target.value === '40' ? '40' : '37';
+          selectedHistoryArticle = day.artType;
         } else if (action === 'art37h') {
           const val = parseInt(target.value, 10);
           day.art37Hours = Number.isNaN(val) ? 0 : Math.max(0, Math.min(8, val));
@@ -1642,6 +1712,12 @@
       // Anno nello storico
       document.getElementById('historyYearSelect').addEventListener('change', (e) => {
         selectedHistoryYear = e.target.value;
+        renderHistory();
+      });
+
+      // Filtro Articolo nello storico
+      document.getElementById('historyArticleSelect').addEventListener('change', (e) => {
+        selectedHistoryArticle = e.target.value === '40' ? '40' : '37';
         renderHistory();
       });
 
