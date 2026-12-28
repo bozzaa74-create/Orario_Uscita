@@ -432,6 +432,7 @@
       const STORAGE_KEY = 'calcolo_orario_104_art37_v1';
       const HISTORY_KEY = 'calcolo_orario_104_art37_history_v1';
       const GOOGLE_CLIENT_ID_KEY = 'calcolo_orario_google_client_id';
+      const GOOGLE_SESSION_KEY = 'calcolo_orario_google_session_v1';
       const CLOUD_FILE_NAME = 'calcolo_orario_104_art37_backup.json';
       const ANNUAL_ART37_LIMIT_MIN = 18 * 60; // 18:00 ore = 1080 minuti
       const BASE_STANDARD_MIN = 390; // 6h 30m
@@ -547,12 +548,49 @@
 
       // ============================================================
       // GOOGLE LOGIN & SINCRONIZZAZIONE CLOUD (GOOGLE DRIVE)
-      // Token mantenuto SOLO in memoria RAM: al refresh si scollega.
+      // Sessione salvata in localStorage con scadenza reale del token.
       // ============================================================
       let googleAccessToken = null;
       let googleUserEmail = '';
       let cloudFileId = null;
       let isSyncingCloud = false;
+
+      function saveGoogleSession(token, email, expiresInSec) {
+        try {
+          const expiresAt = Date.now() + (Number(expiresInSec) || 3500) * 1000;
+          localStorage.setItem(
+            GOOGLE_SESSION_KEY,
+            JSON.stringify({ token, email: email || '', expiresAt })
+          );
+        } catch (e) {
+          // Ignora errori storage
+        }
+      }
+
+      function clearGoogleSession() {
+        try {
+          localStorage.removeItem(GOOGLE_SESSION_KEY);
+        } catch (e) {
+          // Ignora errori storage
+        }
+      }
+
+      async function restoreGoogleSession() {
+        try {
+          const raw = localStorage.getItem(GOOGLE_SESSION_KEY);
+          if (!raw) return;
+          const session = JSON.parse(raw);
+          if (!session || !session.token || !session.expiresAt || Date.now() >= session.expiresAt) {
+            clearGoogleSession();
+            return;
+          }
+          googleAccessToken = session.token;
+          googleUserEmail = session.email || 'Account Google';
+          updateCloudUI('connected', `Collegato: ${googleUserEmail}`);
+        } catch (e) {
+          clearGoogleSession();
+        }
+      }
 
       const googleClientIdInput = document.getElementById('googleClientIdInput');
       const btnGoogleLogin = document.getElementById('btnGoogleLogin');
@@ -608,6 +646,7 @@
         googleAccessToken = null;
         googleUserEmail = '';
         cloudFileId = null;
+        clearGoogleSession();
         updateCloudUI('disconnected', 'Scollegato');
         showToast('Sessione Google scollegata');
       }
@@ -648,11 +687,13 @@
                 const info = await userRes.json();
                 googleUserEmail = info.email || 'Account Google';
               }
+              saveGoogleSession(googleAccessToken, googleUserEmail, resp.expires_in);
               await findOrLoadCloudBackup();
               updateCloudUI('connected', `Collegato: ${googleUserEmail}`);
-              showToast('Accesso Google effettuato (solo per questa sessione)');
+              showToast('Accesso Google effettuato');
             } catch (err) {
               console.error('Errore inizializzazione Cloud:', err);
+              saveGoogleSession(googleAccessToken, googleUserEmail, resp.expires_in);
               updateCloudUI('connected', 'Collegato a Google');
             }
           },
@@ -779,6 +820,7 @@
           const msg = err && err.message ? err.message : 'Errore sincronizzazione';
           if (msg.includes('401')) {
             googleAccessToken = null;
+            clearGoogleSession();
             updateCloudUI('disconnected', 'Sessione scaduta');
             showToast('Sessione Google scaduta: accedi di nuovo');
           } else {
@@ -796,13 +838,6 @@
           syncToCloud(false);
         }
       }
-
-      // Assicura lo scollegamento al caricamento/aggiornamento della pagina
-      window.addEventListener('beforeunload', () => {
-        googleAccessToken = null;
-        googleUserEmail = '';
-        cloudFileId = null;
-      });
 
       btnGoogleLogin.addEventListener('click', initiateGoogleLogin);
       btnGoogleLogout.addEventListener('click', googleLogout);
@@ -1768,6 +1803,7 @@
       // Avvio iniziale
       updateHistoryBadge();
       renderDays();
+      restoreGoogleSession();
     })();
   </script>
 </body>
