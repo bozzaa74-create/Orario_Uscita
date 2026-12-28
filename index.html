@@ -1940,28 +1940,18 @@
         const artType = day.artType === '40' ? '40' : '37';
         const dateISO = day.date || toISODate(new Date());
         const yearStr = dateISO.slice(0, 4);
-        const calc = calculateDay(day);
 
-        // Totali annuali previsti (registro + modifica/inserimento del giorno corrente)
-        const yearRecords = historyRecords.filter(
-          (r) =>
-            r.date &&
-            r.date.startsWith(`${yearStr}-`) &&
-            (r.artType || '37') === artType &&
-            r.date !== dateISO
-        );
-        const regArt37 = yearRecords.reduce((acc, r) => acc + (Number(r.art37Min) || 0), 0);
-
-        const projArt37 = regArt37 + calc.deductArt37;
-        const remainingMin = ANNUAL_ART37_LIMIT_MIN - projArt37;
+        // Totali annuali basati SOLO sulle giornate effettivamente salvate nel registro
+        const regArt37 = getRegisteredArtMinutesForYear(yearStr, artType);
+        const remainingMin = ANNUAL_ART37_LIMIT_MIN - regArt37;
 
         const artLabelEl = document.getElementById('totalArtLabel');
         const artRemLabelEl = document.getElementById('totalArtRemainingLabel');
         if (artLabelEl) artLabelEl.textContent = `Art. ${artType} Richiesto`;
         if (artRemLabelEl) artRemLabelEl.textContent = `Art. ${artType} Residuo`;
 
-        // Visualizza i TOTALI annuali come valori principali
-        totalArt37El.textContent = formatHHMM(projArt37);
+        // Visualizza i TOTALI annuali salvati come valori principali
+        totalArt37El.textContent = formatHHMM(regArt37);
 
         // Sottotitoli informativi
         totalArt37YearEl.textContent = `Su 18:00 annue (${yearStr})`;
@@ -1973,7 +1963,7 @@
         } else {
           totalArt37RemainingEl.textContent = formatHHMM(remainingMin);
           totalArt37RemainingEl.className =
-            projArt37 >= ANNUAL_ART37_LIMIT_MIN * 0.75
+            regArt37 >= ANNUAL_ART37_LIMIT_MIN * 0.75
               ? 'text-base sm:text-lg font-extrabold text-amber-600 leading-tight mt-0.5'
               : 'text-base sm:text-lg font-extrabold text-emerald-600 leading-tight mt-0.5';
           totalArt37RemainingSubEl.textContent = `Su 18:00 annue (${yearStr})`;
@@ -2246,6 +2236,13 @@
         const day = state.days[id];
         if (!day) return;
         const { record, replaced } = upsertDayRecord(day);
+
+        // Azzera ore e minuti di permesso dopo il salvataggio nel registro
+        day.art37Hours = 0;
+        day.art37Minutes = 0;
+        saveState();
+        renderDays();
+
         updateHistoryBadge();
         updateLiveLimitWarning();
         triggerCloudSyncIfConnected();
