@@ -15,6 +15,10 @@
   />
   <!-- Google Identity Services (Login Google OAuth 2.0) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- Librerie per Esportazione Professionale PDF ed Excel -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -230,38 +234,26 @@
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            id="btnCloudBackup"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 active:scale-[0.98] transition cursor-pointer"
-            title="Esegui backup manuale su Google Drive Cloud"
+            id="btnExportPdf"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700 active:scale-[0.98] transition cursor-pointer"
+            title="Esporta report elegante in PDF"
           >
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
             </svg>
-            Cloud
+            PDF
           </button>
           <button
             type="button"
-            id="btnBackupJson"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-50 active:scale-[0.98] transition cursor-pointer"
-            title="Scarica backup completo in formato JSON"
+            id="btnExportExcel"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.98] transition cursor-pointer"
+            title="Esporta file Excel (.xlsx) professionale"
           >
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
-            Backup JSON
+            Excel
           </button>
-          <button
-            type="button"
-            id="btnRestoreJson"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-50 active:scale-[0.98] transition cursor-pointer"
-            title="Ripristina dati da un file JSON di backup"
-          >
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-            </svg>
-            Ripristina
-          </button>
-          <input type="file" id="restoreFileInput" accept="application/json,.json" class="hidden" />
           <button
             type="button"
             id="btnExportCsv"
@@ -841,7 +833,7 @@
 
       btnGoogleLogin.addEventListener('click', initiateGoogleLogin);
       btnGoogleLogout.addEventListener('click', googleLogout);
-      btnCloudBackup.addEventListener('click', () => syncToCloud(true));
+      if (btnCloudBackup) btnCloudBackup.addEventListener('click', () => syncToCloud(true));
 
       // ============================================================
       // FUNZIONI DI UTILITÀ PER DATE E TEMPO
@@ -1289,6 +1281,276 @@
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
         showToast(`CSV ${selectedHistoryYear} esportato`);
+      }
+
+      /** Esporta un report PDF elegante e professionale dell'anno e articolo selezionati. */
+      function exportHistoryPdf() {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          showToast('Libreria PDF non caricata, riprova tra un attimo');
+          return;
+        }
+        const yearRecords = historyRecords
+          .filter(
+            (r) =>
+              r.date &&
+              r.date.startsWith(`${selectedHistoryYear}-`) &&
+              (r.artType || '37') === selectedHistoryArticle
+          )
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        if (yearRecords.length === 0) {
+          showToast('Nessun dato da esportare in PDF per questo anno/articolo');
+          return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+        let sumWork = 0;
+        let sum104 = 0;
+        let sumArt = 0;
+        yearRecords.forEach((r) => {
+          sumWork += Number(r.workMin) || 0;
+          sum104 += Number(r.law104Min) || 0;
+          sumArt += Number(r.art37Min) || 0;
+        });
+        const remaining = ANNUAL_ART37_LIMIT_MIN - sumArt;
+        const isOver = remaining < 0;
+
+        // Banda superiore elegante (Slate 900)
+        doc.setFillColor(24, 24, 27);
+        doc.rect(0, 0, 210, 32, 'F');
+        // Linea d'accento inferiore (Indigo)
+        doc.setFillColor(79, 70, 229);
+        doc.rect(0, 32, 210, 1.8, 'F');
+
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(17);
+        doc.text(`Registro Orari di Lavoro — Art. ${selectedHistoryArticle}`, 14, 14);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(212, 212, 216);
+        doc.text(
+          `Anno di riferimento: ${selectedHistoryYear}   |   Generato il ${new Date().toLocaleDateString('it-IT')}`,
+          14,
+          23
+        );
+
+        // Riepilogo KPI in 3 card pulite
+        const cardY = 40;
+        const cardH = 19;
+        const drawCard = (x, title, value, colorRgb) => {
+          doc.setFillColor(248, 250, 252);
+          doc.setDrawColor(226, 232, 240);
+          doc.roundedRect(x, cardY, 58, cardH, 2.5, 2.5, 'FD');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8);
+          doc.setTextColor(100, 116, 139);
+          doc.text(title.toUpperCase(), x + 4, cardY + 6.5);
+          doc.setFontSize(13);
+          doc.setTextColor(...colorRgb);
+          doc.text(value, x + 4, cardY + 14.5);
+        };
+
+        drawCard(14, `Art. ${selectedHistoryArticle} Utilizzato`, formatHHMM(sumArt), [24, 24, 27]);
+        drawCard(
+          76,
+          'Plafond Residuo (su 18:00)',
+          isOver ? `-${formatHHMM(Math.abs(remaining))}` : formatHHMM(remaining),
+          isOver ? [225, 29, 72] : [5, 150, 105]
+        );
+        drawCard(138, 'Totale Ore Lavorate', formatDuration(sumWork), [79, 70, 229]);
+
+        // Tabella giornate
+        const tableRows = yearRecords.map((r) => [
+          formatDateIT(r.date),
+          r.dayName,
+          r.type,
+          r.entry,
+          r.exit,
+          formatDuration(r.workMin),
+          formatHHMM(r.law104Min),
+          formatHHMM(r.art37Min),
+        ]);
+
+        // Riga finale totali
+        tableRows.push([
+          'TOTALE',
+          `${yearRecords.length} gg`,
+          '',
+          '',
+          '',
+          formatDuration(sumWork),
+          formatHHMM(sum104),
+          formatHHMM(sumArt),
+        ]);
+
+        doc.autoTable({
+          startY: 66,
+          head: [
+            [
+              'Data',
+              'Giorno',
+              'Tipo',
+              'Ingresso',
+              'Uscita',
+              'Lavoro',
+              'Legge 104',
+              `Art. ${selectedHistoryArticle}`,
+            ],
+          ],
+          body: tableRows,
+          theme: 'grid',
+          styles: {
+            font: 'helvetica',
+            fontSize: 8.5,
+            cellPadding: 3,
+            textColor: [39, 39, 42],
+            lineColor: [228, 228, 231],
+            lineWidth: 0.2,
+          },
+          headStyles: {
+            fillColor: [30, 41, 59],
+            textColor: [255, 255, 255],
+            fontStyle: 'bold',
+            halign: 'left',
+          },
+          alternateRowStyles: {
+            fillColor: [248, 250, 252],
+          },
+          didParseCell: (data) => {
+            if (data.row.index === tableRows.length - 1) {
+              data.cell.styles.fillColor = [238, 242, 255];
+              data.cell.styles.textColor = [30, 41, 59];
+              data.cell.styles.fontStyle = 'bold';
+            }
+          },
+        });
+
+        // Footer pagina
+        const pageCount = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= pageCount; i++) {
+          doc.setPage(i);
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text(
+            `Orario Lavoro 104 & Art. ${selectedHistoryArticle}  •  Pagina ${i} di ${pageCount}`,
+            105,
+            290,
+            { align: 'center' }
+          );
+        }
+
+        doc.save(`report_orari_art${selectedHistoryArticle}_${selectedHistoryYear}.pdf`);
+        showToast(`PDF Art. ${selectedHistoryArticle} (${selectedHistoryYear}) esportato`);
+      }
+
+      /** Esporta un file Excel (.xlsx) professionale con riepilogo e totali. */
+      function exportHistoryExcel() {
+        if (!window.XLSX) {
+          showToast('Libreria Excel non caricata, riprova tra un attimo');
+          return;
+        }
+        const yearRecords = historyRecords
+          .filter(
+            (r) =>
+              r.date &&
+              r.date.startsWith(`${selectedHistoryYear}-`) &&
+              (r.artType || '37') === selectedHistoryArticle
+          )
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        if (yearRecords.length === 0) {
+          showToast('Nessun dato da esportare in Excel per questo anno/articolo');
+          return;
+        }
+
+        let sumWork = 0;
+        let sum104 = 0;
+        let sumArt = 0;
+        yearRecords.forEach((r) => {
+          sumWork += Number(r.workMin) || 0;
+          sum104 += Number(r.law104Min) || 0;
+          sumArt += Number(r.art37Min) || 0;
+        });
+        const remaining = ANNUAL_ART37_LIMIT_MIN - sumArt;
+
+        const sheetData = [
+          [`REGISTRO ORARI DI LAVORO — PERMESSO ART. ${selectedHistoryArticle} (${selectedHistoryYear})`],
+          [`Generato il ${new Date().toLocaleDateString('it-IT')}`],
+          [],
+          [
+            'RIEPILOGO ANNUALE',
+            `Art. ${selectedHistoryArticle} Utilizzato`,
+            'Plafond Annuo',
+            'Residuo',
+            'Totale Ore Lavorate',
+            'Totale Legge 104',
+          ],
+          [
+            `Anno ${selectedHistoryYear}`,
+            formatHHMM(sumArt),
+            '18:00',
+            remaining >= 0 ? formatHHMM(remaining) : `-${formatHHMM(Math.abs(remaining))}`,
+            formatHHMM(sumWork),
+            formatHHMM(sum104),
+          ],
+          [],
+          [
+            'Data',
+            'Giorno',
+            'Tipo Giornata',
+            'Ingresso',
+            'Uscita',
+            'Ore Lavoro',
+            'Legge 104',
+            `Permesso Art. ${selectedHistoryArticle}`,
+          ],
+          ...yearRecords.map((r) => [
+            formatDateIT(r.date),
+            r.dayName,
+            r.type,
+            r.entry,
+            r.exit,
+            formatHHMM(r.workMin),
+            formatHHMM(r.law104Min),
+            formatHHMM(r.art37Min),
+          ]),
+          [
+            'TOTALE',
+            `${yearRecords.length} giornate`,
+            '',
+            '',
+            '',
+            formatHHMM(sumWork),
+            formatHHMM(sum104),
+            formatHHMM(sumArt),
+          ],
+        ];
+
+        const ws = window.XLSX.utils.aoa_to_sheet(sheetData);
+        // Larghezza ottimizzata delle colonne
+        ws['!cols'] = [
+          { wch: 18 },
+          { wch: 18 },
+          { wch: 15 },
+          { wch: 12 },
+          { wch: 18 },
+          { wch: 16 },
+          { wch: 14 },
+          { wch: 18 },
+        ];
+        // Unisce le celle del titolo
+        ws['!merges'] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
+          { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } },
+        ];
+
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, ws, `Art_${selectedHistoryArticle}_${selectedHistoryYear}`);
+        window.XLSX.writeFile(wb, `registro_orari_art${selectedHistoryArticle}_${selectedHistoryYear}.xlsx`);
+        showToast(`Excel Art. ${selectedHistoryArticle} (${selectedHistoryYear}) esportato`);
       }
 
       /** Scarica un backup locale completo in formato JSON. */
@@ -1756,19 +2018,27 @@
         renderHistory();
       });
 
-      // Esporta CSV
+      // Esporta PDF, Excel e CSV
+      document.getElementById('btnExportPdf').addEventListener('click', exportHistoryPdf);
+      document.getElementById('btnExportExcel').addEventListener('click', exportHistoryExcel);
       document.getElementById('btnExportCsv').addEventListener('click', exportHistoryCsv);
 
       // Backup e Ripristino Locale (JSON)
-      document.getElementById('btnBackupJson').addEventListener('click', downloadLocalBackup);
+      const btnBackupJson = document.getElementById('btnBackupJson');
+      if (btnBackupJson) btnBackupJson.addEventListener('click', downloadLocalBackup);
       const restoreFileInput = document.getElementById('restoreFileInput');
-      document.getElementById('btnRestoreJson').addEventListener('click', () => {
-        restoreFileInput.click();
-      });
-      restoreFileInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (file) restoreLocalBackup(file);
-      });
+      const btnRestoreJson = document.getElementById('btnRestoreJson');
+      if (btnRestoreJson && restoreFileInput) {
+        btnRestoreJson.addEventListener('click', () => {
+          restoreFileInput.click();
+        });
+      }
+      if (restoreFileInput) {
+        restoreFileInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) restoreLocalBackup(file);
+        });
+      }
 
       // Svuota Registro
       document.getElementById('btnClearHistory').addEventListener('click', () => {
