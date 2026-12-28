@@ -18,7 +18,7 @@
   <!-- Librerie per Esportazione Professionale PDF ed Excel -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -232,6 +232,51 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="btnCloudBackup"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 active:scale-[0.98] transition cursor-pointer"
+            title="Salva backup su Google Drive"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M12 12v9m0-9l-3 3m3-3l3 3" />
+            </svg>
+            Backup Cloud
+          </button>
+          <button
+            type="button"
+            id="btnCloudRestore"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 active:scale-[0.98] transition cursor-pointer"
+            title="Ripristina backup da Google Drive"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M12 21v-9m0 9l-3-3m3 3l3-3" />
+            </svg>
+            Ripristina Cloud
+          </button>
+          <button
+            type="button"
+            id="btnBackupJson"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-50 active:scale-[0.98] transition cursor-pointer"
+            title="Scarica backup locale JSON"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+            </svg>
+            Backup JSON
+          </button>
+          <button
+            type="button"
+            id="btnRestoreJson"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-50 active:scale-[0.98] transition cursor-pointer"
+            title="Ripristina backup da file JSON"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Ripristina JSON
+          </button>
+          <input type="file" id="restoreFileInput" accept=".json,application/json" class="hidden" />
           <button
             type="button"
             id="btnExportPdf"
@@ -588,6 +633,7 @@
       const btnGoogleLogin = document.getElementById('btnGoogleLogin');
       const btnGoogleLogout = document.getElementById('btnGoogleLogout');
       const btnCloudBackup = document.getElementById('btnCloudBackup');
+      const btnCloudRestore = document.getElementById('btnCloudRestore');
       const cloudStatusDot = document.getElementById('cloudStatusDot');
       const cloudStatusText = document.getElementById('cloudStatusText');
 
@@ -727,6 +773,59 @@
         renderHistory();
       }
 
+      /** Ripristina esplicitamente il backup da Google Drive su richiesta dell'utente. */
+      async function restoreFromCloud() {
+        if (!googleAccessToken) {
+          showToast('Effettua prima il login Google in alto');
+          return;
+        }
+        updateCloudUI('syncing', 'Ripristino da Cloud...');
+        try {
+          cloudFileId = await findCloudFileId();
+          if (!cloudFileId) {
+            updateCloudUI('connected', googleUserEmail ? `Collegato: ${googleUserEmail}` : 'Collegato');
+            showToast('Nessun backup trovato su Google Drive');
+            return;
+          }
+          const res = await fetch(
+            `https://www.googleapis.com/drive/v3/files/${cloudFileId}?alt=media`,
+            { headers: { Authorization: `Bearer ${googleAccessToken}` } }
+          );
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const parsed = await res.json();
+          if (parsed && Array.isArray(parsed.historyRecords)) {
+            historyRecords = parsed.historyRecords;
+            historyRecords.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            saveHistory();
+          }
+          if (parsed && parsed.state && Array.isArray(parsed.state.days) && parsed.state.days.length > 0) {
+            state = parsed.state;
+            saveState();
+          }
+          if (historyRecords.length > 0 && historyRecords[0].date && historyRecords[0].date.length >= 4) {
+            selectedHistoryYear = historyRecords[0].date.slice(0, 4);
+          }
+          renderDays();
+          renderHistory();
+          updateCloudUI('connected', `Ripristinato da Cloud`);
+          showToast(`Backup Cloud ripristinato (${historyRecords.length} giornate)`);
+        } catch (err) {
+          console.error('Errore ripristino cloud:', err);
+          const msg = err && err.message ? err.message : 'Errore ripristino';
+          if (msg.includes('401')) {
+            googleAccessToken = null;
+            clearGoogleSession();
+            updateCloudUI('disconnected', 'Sessione scaduta');
+            showToast('Sessione Google scaduta: accedi di nuovo');
+          } else {
+            updateCloudUI('connected', 'Errore ripristino');
+            showToast(`Errore ripristino Cloud: ${msg}`);
+          }
+        }
+      }
+
       /** Esegue il backup su Google Drive AppData SOLO su modifica o click manuale. */
       async function syncToCloud(isManual = false) {
         if (!googleAccessToken) {
@@ -834,6 +933,7 @@
       btnGoogleLogin.addEventListener('click', initiateGoogleLogin);
       btnGoogleLogout.addEventListener('click', googleLogout);
       if (btnCloudBackup) btnCloudBackup.addEventListener('click', () => syncToCloud(true));
+      if (btnCloudRestore) btnCloudRestore.addEventListener('click', restoreFromCloud);
 
       // ============================================================
       // FUNZIONI DI UTILITÀ PER DATE E TEMPO
@@ -1314,80 +1414,66 @@
           sum104 += Number(r.law104Min) || 0;
           sumArt += Number(r.art37Min) || 0;
         });
+
         const remaining = ANNUAL_ART37_LIMIT_MIN - sumArt;
         const isOver = remaining < 0;
 
-        // Banda superiore elegante (Slate 900)
+        // Intestazione scura slate
         doc.setFillColor(24, 24, 27);
-        doc.rect(0, 0, 210, 32, 'F');
-        // Linea d'accento inferiore (Indigo)
-        doc.setFillColor(79, 70, 229);
-        doc.rect(0, 32, 210, 1.8, 'F');
-
+        doc.rect(0, 0, 210, 28, 'F');
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(17);
-        doc.text(`Registro Orari di Lavoro — Art. ${selectedHistoryArticle}`, 14, 14);
+        doc.setFontSize(14);
+        doc.text(
+          `Registro Orari — Permesso Art. ${selectedHistoryArticle} (${selectedHistoryYear})`,
+          14,
+          14
+        );
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(10);
+        doc.setFontSize(9.5);
         doc.setTextColor(212, 212, 216);
         doc.text(
-          `Anno di riferimento: ${selectedHistoryYear}   |   Generato il ${new Date().toLocaleDateString('it-IT')}`,
+          `Generato il ${new Date().toLocaleDateString('it-IT')}  •  Plafond annuo: 18:00`,
           14,
-          23
+          22
         );
 
-        // Riepilogo KPI in 3 card pulite
-        const cardY = 40;
-        const cardH = 19;
-        const drawCard = (x, title, value, colorRgb) => {
-          doc.setFillColor(248, 250, 252);
-          doc.setDrawColor(226, 232, 240);
-          doc.roundedRect(x, cardY, 58, cardH, 2.5, 2.5, 'FD');
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(8);
-          doc.setTextColor(100, 116, 139);
-          doc.text(title.toUpperCase(), x + 4, cardY + 6.5);
-          doc.setFontSize(13);
-          doc.setTextColor(...colorRgb);
-          doc.text(value, x + 4, cardY + 14.5);
-        };
-
-        drawCard(14, `Art. ${selectedHistoryArticle} Utilizzato`, formatHHMM(sumArt), [24, 24, 27]);
-        drawCard(
-          76,
-          'Plafond Residuo (su 18:00)',
-          isOver ? `-${formatHHMM(Math.abs(remaining))}` : formatHHMM(remaining),
-          isOver ? [225, 29, 72] : [5, 150, 105]
+        // Riepilogo annuale
+        doc.setTextColor(24, 24, 27);
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'bold');
+        doc.text(
+          `Usato: ${formatHHMM(sumArt)}   |   Residuo: ${
+            isOver ? '-' + formatHHMM(Math.abs(remaining)) : formatHHMM(remaining)
+          }   |   Lavoro: ${formatHHMM(sumWork)}   |   104: ${formatHHMM(sum104)}`,
+          14,
+          38
         );
-        drawCard(138, 'Totale Ore Lavorate', formatDuration(sumWork), [79, 70, 229]);
 
-        // Tabella giornate
-        const tableRows = yearRecords.map((r) => [
+        const bodyRows = yearRecords.map((r) => [
           formatDateIT(r.date),
           r.dayName,
           r.type,
           r.entry,
           r.exit,
-          formatDuration(r.workMin),
+          formatHHMM(r.workMin),
           formatHHMM(r.law104Min),
           formatHHMM(r.art37Min),
         ]);
 
-        // Riga finale totali
-        tableRows.push([
+        bodyRows.push([
           'TOTALE',
           `${yearRecords.length} gg`,
           '',
           '',
           '',
-          formatDuration(sumWork),
+          formatHHMM(sumWork),
           formatHHMM(sum104),
           formatHHMM(sumArt),
         ]);
 
         doc.autoTable({
-          startY: 66,
+          startY: 44,
           head: [
             [
               'Data',
@@ -1396,59 +1482,30 @@
               'Ingresso',
               'Uscita',
               'Lavoro',
-              'Legge 104',
+              '104',
               `Art. ${selectedHistoryArticle}`,
             ],
           ],
-          body: tableRows,
-          theme: 'grid',
-          styles: {
-            font: 'helvetica',
-            fontSize: 8.5,
-            cellPadding: 3,
-            textColor: [39, 39, 42],
-            lineColor: [228, 228, 231],
-            lineWidth: 0.2,
-          },
-          headStyles: {
-            fillColor: [30, 41, 59],
-            textColor: [255, 255, 255],
-            fontStyle: 'bold',
-            halign: 'left',
-          },
-          alternateRowStyles: {
-            fillColor: [248, 250, 252],
-          },
+          body: bodyRows,
+          theme: 'striped',
+          styles: { fontSize: 9, cellPadding: 2.5 },
+          headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255] },
           didParseCell: (data) => {
-            if (data.row.index === tableRows.length - 1) {
-              data.cell.styles.fillColor = [238, 242, 255];
-              data.cell.styles.textColor = [30, 41, 59];
+            if (data.row.index === bodyRows.length - 1) {
               data.cell.styles.fontStyle = 'bold';
+              data.cell.styles.fillColor = [224, 231, 255];
+              data.cell.styles.textColor = [30, 27, 75];
             }
           },
         });
 
-        // Footer pagina
-        const pageCount = doc.internal.getNumberOfPages();
-        for (let i = 1; i <= pageCount; i++) {
-          doc.setPage(i);
-          doc.setFontSize(8);
-          doc.setTextColor(148, 163, 184);
-          doc.text(
-            `Orario Lavoro 104 & Art. ${selectedHistoryArticle}  •  Pagina ${i} di ${pageCount}`,
-            105,
-            290,
-            { align: 'center' }
-          );
-        }
-
-        doc.save(`report_orari_art${selectedHistoryArticle}_${selectedHistoryYear}.pdf`);
+        doc.save(`registro_orari_art${selectedHistoryArticle}_${selectedHistoryYear}.pdf`);
         showToast(`PDF Art. ${selectedHistoryArticle} (${selectedHistoryYear}) esportato`);
       }
 
-      /** Esporta un file Excel (.xlsx) professionale con riepilogo e totali. */
-      function exportHistoryExcel() {
-        if (!window.XLSX) {
+      /** Esporta un file Excel (.xlsx) professionale con grafica, colori e formattazione. */
+      async function exportHistoryExcel() {
+        if (!window.ExcelJS) {
           showToast('Libreria Excel non caricata, riprova tra un attimo');
           return;
         }
@@ -1475,39 +1532,137 @@
           sumArt += Number(r.art37Min) || 0;
         });
         const remaining = ANNUAL_ART37_LIMIT_MIN - sumArt;
+        const isOver = remaining < 0;
 
-        const sheetData = [
-          [`REGISTRO ORARI DI LAVORO — PERMESSO ART. ${selectedHistoryArticle} (${selectedHistoryYear})`],
-          [`Generato il ${new Date().toLocaleDateString('it-IT')}`],
-          [],
-          [
-            'RIEPILOGO ANNUALE',
-            `Art. ${selectedHistoryArticle} Utilizzato`,
-            'Plafond Annuo',
-            'Residuo',
-            'Totale Ore Lavorate',
-            'Totale Legge 104',
-          ],
-          [
-            `Anno ${selectedHistoryYear}`,
-            formatHHMM(sumArt),
-            '18:00',
-            remaining >= 0 ? formatHHMM(remaining) : `-${formatHHMM(Math.abs(remaining))}`,
-            formatHHMM(sumWork),
-            formatHHMM(sum104),
-          ],
-          [],
-          [
-            'Data',
-            'Giorno',
-            'Tipo Giornata',
-            'Ingresso',
-            'Uscita',
-            'Ore Lavoro',
-            'Legge 104',
-            `Permesso Art. ${selectedHistoryArticle}`,
-          ],
-          ...yearRecords.map((r) => [
+        const workbook = new window.ExcelJS.Workbook();
+        workbook.creator = 'Orario Lavoro 104 & Art. 37/40';
+        workbook.created = new Date();
+
+        const sheet = workbook.addWorksheet(`Art_${selectedHistoryArticle}_${selectedHistoryYear}`, {
+          views: [{ showGridLines: true }],
+        });
+
+        // Larghezza ottimizzata delle colonne
+        sheet.columns = [
+          { key: 'date', width: 15 },
+          { key: 'dayName', width: 15 },
+          { key: 'type', width: 14 },
+          { key: 'entry', width: 12 },
+          { key: 'exit', width: 12 },
+          { key: 'work', width: 15 },
+          { key: 'law104', width: 14 },
+          { key: 'art', width: 18 },
+        ];
+
+        // 1. Intestazione principale (Slate 900)
+        sheet.mergeCells('A1:H1');
+        const titleCell = sheet.getCell('A1');
+        titleCell.value = `REGISTRO ORARI DI LAVORO — PERMESSO ART. ${selectedHistoryArticle} (${selectedHistoryYear})`;
+        titleCell.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+        titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF18181B' } };
+        titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        sheet.getRow(1).height = 34;
+
+        // Sottotitolo con fascia Indigo
+        sheet.mergeCells('A2:H2');
+        const subCell = sheet.getCell('A2');
+        subCell.value = `Generato il ${new Date().toLocaleDateString('it-IT')}  •  Plafond massimo annuo: 18:00 ore`;
+        subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FFE0E7FF' } };
+        subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4F46E5' } };
+        subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        sheet.getRow(2).height = 20;
+
+        sheet.addRow([]); // Riga 3 vuota
+
+        // 2. Riepilogo Annuale (Righe 4 e 5)
+        const kpiHeaderRow = sheet.addRow([
+          'RIEPILOGO',
+          `Art. ${selectedHistoryArticle} Usato`,
+          'Plafond Annuo',
+          'Residuo',
+          'Stato',
+          'Ore Lavorate',
+          'Legge 104',
+          'Giornate',
+        ]);
+        kpiHeaderRow.height = 22;
+        kpiHeaderRow.eachCell((cell) => {
+          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF334155' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          };
+        });
+
+        const kpiValRow = sheet.addRow([
+          `Anno ${selectedHistoryYear}`,
+          formatHHMM(sumArt),
+          '18:00',
+          isOver ? `-${formatHHMM(Math.abs(remaining))}` : formatHHMM(remaining),
+          isOver ? 'Limite Superato' : 'Entro Limite',
+          formatHHMM(sumWork),
+          formatHHMM(sum104),
+          yearRecords.length,
+        ]);
+        kpiValRow.height = 26;
+        kpiValRow.eachCell((cell, colNumber) => {
+          cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            bottom: { style: 'medium', color: { argb: 'FF94A3B8' } },
+            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          };
+          if (colNumber === 4 || colNumber === 5) {
+            cell.font = {
+              name: 'Calibri',
+              size: 11,
+              bold: true,
+              color: { argb: isOver ? 'FFBE123C' : 'FF047857' },
+            };
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: isOver ? 'FFFFE4E6' : 'FFD1FAE5' },
+            };
+          }
+        });
+
+        sheet.addRow([]); // Riga 6 vuota
+
+        // 3. Intestazione Tabella Dettaglio (Riga 7)
+        const tableHeader = sheet.addRow([
+          'Data',
+          'Giorno',
+          'Tipo Giornata',
+          'Ingresso',
+          'Uscita',
+          'Ore Lavoro',
+          'Legge 104',
+          `Permesso Art. ${selectedHistoryArticle}`,
+        ]);
+        tableHeader.height = 25;
+        tableHeader.eachCell((cell) => {
+          cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FF1E293B' } },
+            bottom: { style: 'medium', color: { argb: 'FF4F46E5' } },
+            left: { style: 'thin', color: { argb: 'FF334155' } },
+            right: { style: 'thin', color: { argb: 'FF334155' } },
+          };
+        });
+
+        // 4. Righe dei dati con effetto zebra
+        yearRecords.forEach((r, idx) => {
+          const row = sheet.addRow([
             formatDateIT(r.date),
             r.dayName,
             r.type,
@@ -1516,40 +1671,74 @@
             formatHHMM(r.workMin),
             formatHHMM(r.law104Min),
             formatHHMM(r.art37Min),
-          ]),
-          [
-            'TOTALE',
-            `${yearRecords.length} giornate`,
-            '',
-            '',
-            '',
-            formatHHMM(sumWork),
-            formatHHMM(sum104),
-            formatHHMM(sumArt),
-          ],
-        ];
+          ]);
+          row.height = 21;
+          const isEven = idx % 2 === 1;
+          const bgArgb = isEven ? 'FFF8FAFC' : 'FFFFFFFF';
 
-        const ws = window.XLSX.utils.aoa_to_sheet(sheetData);
-        // Larghezza ottimizzata delle colonne
-        ws['!cols'] = [
-          { wch: 18 },
-          { wch: 18 },
-          { wch: 15 },
-          { wch: 12 },
-          { wch: 18 },
-          { wch: 16 },
-          { wch: 14 },
-          { wch: 18 },
-        ];
-        // Unisce le celle del titolo
-        ws['!merges'] = [
-          { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
-          { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } },
-        ];
+          row.eachCell((cell, colNumber) => {
+            cell.font = { name: 'Calibri', size: 10.5, color: { argb: 'FF1E293B' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
+            cell.alignment = {
+              vertical: 'middle',
+              horizontal: colNumber <= 2 ? 'left' : 'center',
+            };
+            cell.border = {
+              top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            };
+            if (colNumber === 5) {
+              cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF047857' } };
+            }
+            if (colNumber === 8 && Number(r.art37Min) > 0) {
+              cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFB45309' } };
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+            }
+          });
+        });
 
-        const wb = window.XLSX.utils.book_new();
-        window.XLSX.utils.book_append_sheet(wb, ws, `Art_${selectedHistoryArticle}_${selectedHistoryYear}`);
-        window.XLSX.writeFile(wb, `registro_orari_art${selectedHistoryArticle}_${selectedHistoryYear}.xlsx`);
+        // 5. Riga Finale Totali
+        const totalRow = sheet.addRow([
+          'TOTALE',
+          `${yearRecords.length} giornate`,
+          '',
+          '',
+          '',
+          formatHHMM(sumWork),
+          formatHHMM(sum104),
+          formatHHMM(sumArt),
+        ]);
+        totalRow.height = 26;
+        totalRow.eachCell((cell, colNumber) => {
+          cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1E1B4B' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
+          cell.alignment = {
+            vertical: 'middle',
+            horizontal: colNumber <= 2 ? 'left' : 'center',
+          };
+          cell.border = {
+            top: { style: 'medium', color: { argb: 'FF4F46E5' } },
+            bottom: { style: 'double', color: { argb: 'FF312E81' } },
+            left: { style: 'thin', color: { argb: 'FFC7D2FE' } },
+            right: { style: 'thin', color: { argb: 'FFC7D2FE' } },
+          };
+        });
+
+        // Generazione e download file
+        const buffer = await workbook.xlsx.writeBuffer();
+        const blob = new Blob([buffer], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `registro_orari_art${selectedHistoryArticle}_${selectedHistoryYear}.xlsx`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
         showToast(`Excel Art. ${selectedHistoryArticle} (${selectedHistoryYear}) esportato`);
       }
 
@@ -1822,24 +2011,35 @@
                   Legge 104
                 </label>
                 <label class="w-full flex items-center justify-between px-3 py-2 bg-white border border-slate-300 rounded-xl cursor-pointer hover:border-indigo-400 transition select-none">
+                  <span class="text-sm font-medium text-slate-800">-2h 00m</span>
+                  <input
+                    type="checkbox"
+                    data-action="law104"
+                    data-id="${day.id}"
+                    ${day.has104 ? 'checked' : ''}
+                    class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                  />
+                </label>
+              </div>
+
               <!-- Permesso Art. 37 / 40 -->
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+              <div class="min-w-0">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide shrink-0">
                     Permesso
                   </label>
                   <select
                     data-action="artType"
                     data-id="${day.id}"
                     aria-label="Seleziona articolo permesso"
-                    class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                    class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shrink-0"
                   >
                     <option value="37" ${(day.artType || '37') === '37' ? 'selected' : ''}>Art. 37</option>
                     <option value="40" ${day.artType === '40' ? 'selected' : ''}>Art. 40</option>
                   </select>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <div class="relative flex-1">
+                  <div class="relative flex-1 min-w-0">
                     <select
                       data-action="art37h"
                       data-id="${day.id}"
@@ -1856,7 +2056,7 @@
                         .join('')}
                     </select>
                   </div>
-                  <div class="relative flex-1">
+                  <div class="relative flex-1 min-w-0">
                     <select
                       data-action="art37m"
                       data-id="${day.id}"
