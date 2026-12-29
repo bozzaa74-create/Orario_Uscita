@@ -2444,6 +2444,12 @@
           rientroCheckbox.checked = Boolean(day.isRientro);
         }
 
+        const endDateInput = card.querySelector(`[data-action="endDate"]`);
+        if (endDateInput) {
+          endDateInput.min = day.date || toISODate(new Date());
+          endDateInput.value = day.endDate || day.date || toISODate(new Date());
+        }
+
         // Orario di uscita e riepilogo
         const exitEl = card.querySelector(`[data-exit="${dayId}"]`);
         const workEl = card.querySelector(`[data-work="${dayId}"]`);
