@@ -555,7 +555,7 @@
 
   <!-- Footer -->
   <footer class="max-w-5xl w-full mx-auto px-4 sm:px-6 pb-8 pt-2 text-center text-[11px] text-zinc-400">
-    Orario Lavoro 104 &amp; Art. 37 &bull; Dati salvati in locale sul tuo dispositivo.
+    Permessi ed Orario di uscita &bull; Dati salvati in locale sul tuo dispositivo.
   </footer>
 
   <!-- Modale di conferma (sostituisce confirm() nativo) -->
@@ -653,9 +653,6 @@
         return Number.isNaN(num) ? '' : String(num - 1);
       }
 
-      function isLeaveType(type) {
-        return Boolean(getPermitMeta(type).isLeave);
-      }
       /** Restituisce il nome del giorno in italiano da una data YYYY-MM-DD (a mezzogiorno locale per evitare slittamenti DST). */
       function getDayNameFromISO(isoDate) {
         if (!isoDate || !isoDate.includes('-')) return 'Lunedì';
@@ -756,7 +753,6 @@
 
       // ============================================================
       // GOOGLE LOGIN & SINCRONIZZAZIONE CLOUD (GOOGLE DRIVE)
-      // Sessione salvata in localStorage con scadenza reale del token.
       // ============================================================
       let googleAccessToken = null;
       let googleUserEmail = '';
@@ -808,7 +804,6 @@
       const cloudStatusDot = document.getElementById('cloudStatusDot');
       const cloudStatusText = document.getElementById('cloudStatusText');
 
-      // Ripristina solo l'ID Client (non la sessione)
       try {
         const savedClientId = localStorage.getItem(GOOGLE_CLIENT_ID_KEY);
         if (savedClientId) googleClientIdInput.value = savedClientId;
@@ -950,7 +945,6 @@
         renderHistory();
       }
 
-      /** Ripristina esplicitamente il backup da Google Drive su richiesta dell'utente. */
       async function restoreFromCloud() {
         if (!googleAccessToken) {
           showToast('Effettua prima il login Google in alto');
@@ -1008,7 +1002,6 @@
         }
       }
 
-      /** Esegue il backup su Google Drive AppData SOLO su modifica o click manuale. */
       async function syncToCloud(isManual = false) {
         if (!googleAccessToken) {
           if (isManual) showToast('Effettua prima il login Google in alto');
@@ -1043,7 +1036,6 @@
                 body: payload,
               }
             );
-            // Se il file non esiste più su Drive, lo ricrea
             if (res.status === 404) {
               cloudFileId = null;
             }
@@ -1105,7 +1097,6 @@
         }
       }
 
-      // Trigger automatico di sync SOLO quando c'è una modifica (nessun timer ogni 5s)
       function triggerCloudSyncIfConnected() {
         if (googleAccessToken) {
           syncToCloud(false);
@@ -1120,10 +1111,9 @@
       // ============================================================
       // FUNZIONI DI UTILITÀ PER DATE E TEMPO
       // ============================================================
-      /** Restituisce il lunedì della settimana corrente in formato YYYY-MM-DD. */
       function getCurrentWeekMondayISO() {
         const now = new Date();
-        const day = now.getDay(); // 0=Dom, 1=Lun, ...
+        const day = now.getDay();
         const diff = day === 0 ? -6 : 1 - day;
         const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
         return toISODate(monday);
@@ -1136,21 +1126,18 @@
         return `${y}-${m}-${d}`;
       }
 
-      /** Aggiunge `days` giorni a una data YYYY-MM-DD (usa mezzogiorno locale per evitare slittamenti DST). */
       function addDaysISO(isoDate, days) {
         const [y, m, d] = isoDate.split('-').map(Number);
         const dt = new Date(y, m - 1, d + days, 12, 0, 0);
         return toISODate(dt);
       }
 
-      /** Formatta YYYY-MM-DD in DD/MM/YYYY per la visualizzazione italiana. */
       function formatDateIT(isoDate) {
         if (!isoDate || !isoDate.includes('-')) return isoDate;
         const [y, m, d] = isoDate.split('-');
         return `${d}/${m}/${y}`;
       }
 
-      /** Converte minuti in formato "HH:MM". */
       function formatHHMM(totalMinutes) {
         const safe = Math.max(0, Math.round(totalMinutes));
         const h = Math.floor(safe / 60);
@@ -1158,14 +1145,12 @@
         return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
       }
 
-      /** Converte "HH:MM" in minuti totali dalla mezzanotte. */
       function timeToMinutes(timeStr) {
         if (!timeStr || !timeStr.includes(':')) return 7 * 60 + 45;
         const [h, m] = timeStr.split(':').map(Number);
         return (Number.isNaN(h) ? 0 : h) * 60 + (Number.isNaN(m) ? 0 : m);
       }
 
-      /** Converte minuti dalla mezzanotte in "HH:MM" (con wrap 24h). */
       function minutesToTime(totalMinutes) {
         const norm = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
         const h = Math.floor(norm / 60);
@@ -1173,7 +1158,6 @@
         return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
       }
 
-      /** Formatta una durata in minuti come "Xh YYm". */
       function formatDuration(totalMinutes) {
         const safe = Math.max(0, Math.round(totalMinutes));
         const h = Math.floor(safe / 60);
@@ -1181,7 +1165,6 @@
         return `${h}h ${String(m).padStart(2, '0')}m`;
       }
 
-      /** Calcola l'orario di uscita e i dettagli per un singolo giorno. */
       function calculateDay(day) {
         if (isLeaveType(day.artType)) {
           const meta = getPermitMeta(day.artType);
@@ -1209,7 +1192,6 @@
           let remaining = workMin;
           let current = entryMin;
 
-          // Se il turno inizia dentro la pausa 14:15–14:45, sposta l'inizio alle 14:45
           if (current >= BREAK_START_MIN && current < BREAK_END_MIN) {
             current = BREAK_END_MIN;
             breakApplied = true;
@@ -1225,7 +1207,6 @@
           exitMin = current + remaining;
         }
 
-        // Nota esplicativa sulla pausa
         let note = '';
         if (workMin === 0) {
           note = 'Nessuna ora lavorativa residua (permessi coprono l\'intero turno).';
@@ -1267,6 +1248,7 @@
       let selectedHistoryYear = String(new Date().getFullYear());
       let selectedHistoryArticle = '37';
       let selectedHistorySort = 'asc';
+
       function openConfirmModal(onConfirm, titleText = 'Conferma Reset', msgText = 'Vuoi ripristinare tutti i valori predefiniti della settimana?', okLabel = 'Ripristina') {
         const modal = document.getElementById('confirmModal');
         const btnOk = document.getElementById('confirmOk');
@@ -1319,7 +1301,6 @@
         ).length;
       }
 
-      /** Restituisce tutte le date YYYY-MM-DD tra startISO e endISO (escludendo sab/dom se intervallo > 1 giorno). */
       function getDatesInRange(startISO, endISO) {
         const s = startISO && /^\d{4}-\d{2}-\d{2}$/.test(startISO) ? startISO : toISODate(new Date());
         const e = endISO && /^\d{4}-\d{2}-\d{2}$/.test(endISO) && endISO >= s ? endISO : s;
@@ -1783,16 +1764,15 @@
 
         emptyState.classList.add('hidden');
         tbody.innerHTML = yearRecords
-          .map(
-            (r) => {
-              const rowArt = r.artType || '37';
-              const rowIsLeave = isLeaveType(rowArt);
-              const badgeClass = rowIsLeave
-                ? 'bg-sky-100 text-sky-800'
-                : r.type === 'Rientro'
-                  ? 'bg-amber-100 text-amber-800'
-                  : 'bg-slate-100 text-slate-700';
-              return `
+          .map((r) => {
+            const rowArt = r.artType || '37';
+            const rowIsLeave = isLeaveType(rowArt);
+            const badgeClass = rowIsLeave
+              ? 'bg-sky-100 text-sky-800'
+              : r.type === 'Rientro'
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-slate-100 text-slate-700';
+            return `
             <tr class="hover:bg-slate-50/80 transition">
               <td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">${formatDateIT(r.date)}</td>
               <td class="px-4 py-3 text-slate-700 whitespace-nowrap">${r.dayName}</td>
@@ -1811,24 +1791,82 @@
                     : 'text-slate-400'
               }">${rowIsLeave ? getPermitMeta(rowArt).shortLabel : formatHHMM(r.art37Min)}</td>
               <td class="px-4 py-3 text-right whitespace-nowrap">
-                <button
-                  type="button"
-                  data-delete-date="${r.date}"
-                  data-delete-art="${rowArt}"
-                  class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                  title="Elimina riga"
-                >
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                  Elimina
-                </button>
+                <div class="inline-flex items-center justify-end gap-1">
+                  <button
+                    type="button"
+                    data-edit-date="${r.date}"
+                    data-edit-art="${rowArt}"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                    title="Modifica riga"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                    Modifica
+                  </button>
+                  <button
+                    type="button"
+                    data-delete-date="${r.date}"
+                    data-delete-art="${rowArt}"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                    title="Elimina riga"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    Elimina
+                  </button>
+                </div>
               </td>
             </tr>
           `;
-            }
-          )
+          })
           .join('');
+      }
+
+      // Funzione per caricare una riga registrata nella scheda Calcolo per modificarla
+      function editHistoryRecord(dateISO, artType) {
+        try {
+          const targetArt = artType || selectedHistoryArticle || '37';
+          const record = historyRecords.find(
+            (r) => r.date === dateISO && (r.artType || '37') === targetArt
+          );
+          if (!record) return;
+
+          const day = state.days && state.days[0];
+          if (!day) return;
+
+          const recArt = PERMIT_META[record.artType] ? record.artType : '37';
+          const totalMin = Number(record.art37Min) || 0;
+
+          day.date = record.date;
+          day.endDate = record.date;
+          day.name = getDayNameFromISO(record.date);
+          day.artType = recArt;
+          selectedHistoryArticle = recArt;
+
+          if (isLeaveType(recArt)) {
+            day.art37Hours = 0;
+            day.art37Minutes = 0;
+            day.entry = day.entry || '07:45';
+            day.isRientro = day.name === 'Giovedì';
+            day.has104 = false;
+          } else {
+            day.entry = record.entry && record.entry !== '—' ? record.entry : '07:45';
+            day.isRientro = record.type === 'Rientro';
+            day.has104 = (Number(record.law104Min) || 0) > 0;
+            day.art37Hours = Math.floor(totalMin / 60);
+            day.art37Minutes = totalMin % 60;
+          }
+
+          saveState();
+          renderDays();
+          switchTab('calc');
+          showToast(`Modifica in corso: ${formatDateIT(record.date)} (${getPermitMeta(recArt).shortLabel})`);
+        } catch (err) {
+          console.error('Errore modifica riga:', err);
+          showToast('Impossibile modificare la riga selezionata');
+        }
       }
 
       function exportHistoryCsv() {
@@ -1878,7 +1916,6 @@
         showToast(`CSV ${selectedHistoryYear} esportato`);
       }
 
-      /** Esporta un report PDF elegante e professionale dell'anno e articolo selezionati. */
       function exportHistoryPdf() {
         if (!window.jspdf || !window.jspdf.jsPDF) {
           showToast('Libreria PDF non caricata, riprova tra un attimo');
@@ -1913,7 +1950,6 @@
         const remaining = ANNUAL_ART37_LIMIT_MIN - sumArt;
         const isOver = remaining < 0;
 
-        // Intestazione scura slate
         doc.setFillColor(24, 24, 27);
         doc.rect(0, 0, 210, 28, 'F');
         doc.setTextColor(255, 255, 255);
@@ -1933,7 +1969,6 @@
           22
         );
 
-        // Riepilogo annuale
         doc.setTextColor(24, 24, 27);
         doc.setFontSize(10);
         doc.setFont('helvetica', 'bold');
@@ -1998,7 +2033,6 @@
         showToast(`PDF Art. ${selectedHistoryArticle} (${selectedHistoryYear}) esportato`);
       }
 
-      /** Esporta un file Excel (.xlsx) professionale con grafica, colori e formattazione. */
       async function exportHistoryExcel() {
         if (!window.ExcelJS) {
           showToast('Libreria Excel non caricata, riprova tra un attimo');
@@ -2030,14 +2064,13 @@
         const isOver = remaining < 0;
 
         const workbook = new window.ExcelJS.Workbook();
-        workbook.creator = 'Orario Lavoro 104 & Art. 37/40';
+        workbook.creator = 'Permessi ed Orario di uscita';
         workbook.created = new Date();
 
         const sheet = workbook.addWorksheet(`Art_${selectedHistoryArticle}_${selectedHistoryYear}`, {
           views: [{ showGridLines: true }],
         });
 
-        // Larghezza ottimizzata delle colonne
         sheet.columns = [
           { key: 'date', width: 15 },
           { key: 'dayName', width: 15 },
@@ -2049,7 +2082,6 @@
           { key: 'art', width: 18 },
         ];
 
-        // 1. Intestazione principale (Slate 900)
         sheet.mergeCells('A1:H1');
         const titleCell = sheet.getCell('A1');
         titleCell.value = `REGISTRO ORARI DI LAVORO — PERMESSO ART. ${selectedHistoryArticle} (${selectedHistoryYear})`;
@@ -2058,7 +2090,6 @@
         titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
         sheet.getRow(1).height = 34;
 
-        // Sottotitolo con fascia Indigo
         sheet.mergeCells('A2:H2');
         const subCell = sheet.getCell('A2');
         subCell.value = `Generato il ${new Date().toLocaleDateString('it-IT')}  •  Plafond massimo annuo: 18:00 ore`;
@@ -2067,9 +2098,8 @@
         subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
         sheet.getRow(2).height = 20;
 
-        sheet.addRow([]); // Riga 3 vuota
+        sheet.addRow([]);
 
-        // 2. Riepilogo Annuale (Righe 4 e 5)
         const kpiHeaderRow = sheet.addRow([
           'RIEPILOGO',
           `Art. ${selectedHistoryArticle} Usato`,
@@ -2129,9 +2159,8 @@
           }
         });
 
-        sheet.addRow([]); // Riga 6 vuota
+        sheet.addRow([]);
 
-        // 3. Intestazione Tabella Dettaglio (Riga 7)
         const tableHeader = sheet.addRow([
           'Data',
           'Giorno',
@@ -2155,7 +2184,6 @@
           };
         });
 
-        // 4. Righe dei dati con effetto zebra
         yearRecords.forEach((r, idx) => {
           const row = sheet.addRow([
             formatDateIT(r.date),
@@ -2194,7 +2222,6 @@
           });
         });
 
-        // 5. Riga Finale Totali
         const totalRow = sheet.addRow([
           'TOTALE',
           `${yearRecords.length} giornate`,
@@ -2221,7 +2248,6 @@
           };
         });
 
-        // Generazione e download file
         const buffer = await workbook.xlsx.writeBuffer();
         const blob = new Blob([buffer], {
           type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -2237,7 +2263,6 @@
         showToast(`Excel Art. ${selectedHistoryArticle} (${selectedHistoryYear}) esportato`);
       }
 
-      /** Scarica un backup locale completo in formato JSON. */
       function downloadLocalBackup() {
         try {
           const payload = {
@@ -2264,13 +2289,11 @@
         }
       }
 
-      /** Ripristina stato e registro storico da un file JSON selezionato. */
       function restoreLocalBackup(file) {
         if (!file) return;
         const reader = new FileReader();
         reader.onload = function (evt) {
           try {
-            // Rimuove eventuale BOM UTF-8 e spazi superflui
             const rawText = String(evt.target.result || '').replace(/^\uFEFF/, '').trim();
             if (!rawText) {
               showToast('Il file selezionato è vuoto');
@@ -2312,7 +2335,6 @@
               saveState();
             }
 
-            // Seleziona automaticamente l'anno del record più recente ripristinato
             if (historyRecords.length > 0 && historyRecords[0].date && historyRecords[0].date.length >= 4) {
               selectedHistoryYear = historyRecords[0].date.slice(0, 4);
             }
@@ -2385,17 +2407,13 @@
           return;
         }
 
-        // Totali annuali basati SOLO sulle giornate effettivamente salvate nel registro
         const regArt37 = getRegisteredArtMinutesForYear(yearStr, artType);
         const remainingMin = ANNUAL_ART37_LIMIT_MIN - regArt37;
 
         if (artLabelEl) artLabelEl.textContent = `Art. ${artType} Richiesto`;
         if (artRemLabelEl) artRemLabelEl.textContent = `Art. ${artType} Residuo`;
 
-        // Visualizza i TOTALI annuali salvati come valori principali
         totalArt37El.textContent = formatHHMM(regArt37);
-
-        // Sottotitoli informativi
         totalArt37YearEl.textContent = `Su 18:00 annue (${yearStr})`;
 
         if (remainingMin < 0) {
@@ -2421,7 +2439,6 @@
 
         const calc = calculateDay(day);
 
-        // Stile bordo/sfondo se è rientro
         if (day.isRientro) {
           card.className =
             'bg-amber-50/40 rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-amber-300/80 transition-all';
@@ -2430,7 +2447,6 @@
             'bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 hover:border-slate-300 transition-all';
         }
 
-        // Nome giorno e badge Rientro
         const nameEl = card.querySelector(`[data-day-name="${dayId}"]`);
         if (nameEl) nameEl.textContent = day.name;
 
@@ -2463,7 +2479,6 @@
               : `${previewDates.length} giorni lavorativi selezionati (sab/dom esclusi)`;
         }
 
-        // Orario di uscita e riepilogo
         const exitEl = card.querySelector(`[data-exit="${dayId}"]`);
         const workEl = card.querySelector(`[data-work="${dayId}"]`);
         const noteEl = card.querySelector(`[data-note="${dayId}"]`);
@@ -2753,7 +2768,6 @@
 
         const { record, replaced, count, isRange } = upsertDayRecord(day);
 
-        // Azzera ore e minuti di permesso dopo il salvataggio nel registro
         day.art37Hours = 0;
         day.art37Minutes = 0;
         if (isLeaveType(day.artType)) {
@@ -2832,30 +2846,25 @@
         triggerCloudSyncIfConnected();
       }
 
-      // Anno nello storico
       document.getElementById('historyYearSelect').addEventListener('change', (e) => {
         selectedHistoryYear = e.target.value;
         renderHistory();
       });
 
-      // Filtro Articolo nello storico
       document.getElementById('historyArticleSelect').addEventListener('change', (e) => {
         selectedHistoryArticle = PERMIT_META[e.target.value] ? e.target.value : '37';
         renderHistory();
       });
 
-      // Ordinamento Giornate Registrate nello storico
       document.getElementById('historySortSelect').addEventListener('change', (e) => {
         selectedHistorySort = e.target.value === 'desc' ? 'desc' : 'asc';
         renderHistory();
       });
 
-      // Esporta PDF, Excel e CSV
       document.getElementById('btnExportPdf').addEventListener('click', exportHistoryPdf);
       document.getElementById('btnExportExcel').addEventListener('click', exportHistoryExcel);
       document.getElementById('btnExportCsv').addEventListener('click', exportHistoryCsv);
 
-      // Backup e Ripristino Locale (JSON)
       const btnBackupJson = document.getElementById('btnBackupJson');
       if (btnBackupJson) btnBackupJson.addEventListener('click', downloadLocalBackup);
       const restoreFileInput = document.getElementById('restoreFileInput');
@@ -2872,7 +2881,6 @@
         });
       }
 
-      // Svuota Registro
       document.getElementById('btnClearHistory').addEventListener('click', () => {
         openConfirmModal(
           () => {
@@ -2889,8 +2897,17 @@
         );
       });
 
-      // Elimina singola riga nello storico
+      // Modifica ed Elimina singola riga nello storico
       document.getElementById('historyTableBody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-date]');
+        if (editBtn) {
+          editHistoryRecord(
+            editBtn.getAttribute('data-edit-date'),
+            editBtn.getAttribute('data-edit-art')
+          );
+          return;
+        }
+
         const btn = e.target.closest('[data-delete-date]');
         if (!btn) return;
         const dateISO = btn.getAttribute('data-delete-date');
