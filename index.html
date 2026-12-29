@@ -188,6 +188,68 @@
         </div>
       </section>
 
+      <!-- Banner sempre visibile: Residuo Ferie Anno Precedente -->
+      <section
+        id="prevYearLeaveBanner"
+        aria-label="Residuo ferie anno precedente"
+        class="rounded-2xl px-4 py-3 border border-amber-200/90 bg-amber-50/80 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+      >
+        <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+          <div id="prevYearLeaveBannerIcon" class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs sm:text-sm font-bold leading-tight">
+              Ferie anno precedente (<span id="prevYearLeaveRefYear">2025</span>):
+              <span id="prevYearLeaveRemaining" class="tabular-nums">28 gg residui</span>
+            </p>
+            <p id="prevYearLeaveSub" class="text-[11px] opacity-85 mt-0.5">
+              Consuma prima queste ferie rispetto a quelle ordinarie (0 su 28 gg usati).
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          id="btnQuickUseFeriePrec"
+          class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-amber-600 text-white hover:bg-amber-700 active:scale-[0.98] transition cursor-pointer shrink-0"
+        >
+          Usa Ferie AP
+        </button>
+      </section>
+
+      <!-- Banner sempre visibile: Residuo Festività Soppresse (priorità assoluta) -->
+      <section
+        id="festSoppBanner"
+        aria-label="Residuo festività soppresse"
+        class="rounded-2xl px-4 py-3 border border-rose-200/90 bg-rose-50/80 text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+      >
+        <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+          <div id="festSoppBannerIcon" class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs sm:text-sm font-bold leading-tight">
+              Festività soppresse (<span id="festSoppYear">2026</span>):
+              <span id="festSoppRemaining" class="tabular-nums">4 gg residui</span>
+            </p>
+            <p id="festSoppSub" class="text-[11px] opacity-85 mt-0.5">
+              Da usare per prime entro fine anno altrimenti vanno perse (0 su 4 gg usati).
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          id="btnQuickUseFestSopp"
+          class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 active:scale-[0.98] transition cursor-pointer shrink-0"
+        >
+          Usa Fest. Sopp.
+        </button>
+      </section>
+
       <!-- Riga unica di inserimento giornaliero -->
       <section id="daysContainer" aria-label="Inserimento giornata lavorativa" class="space-y-3"></section>
 
@@ -203,6 +265,21 @@
         <div>
           <strong class="font-semibold">Promemoria ART. 40 (<span id="art40ReminderCalcYear">2026</span>):</strong>
           Su Certificato scrivere antimeridiane
+        </div>
+      </div>
+
+      <!-- Nota Ferie anno precedente (visibile solo quando è selezionato Ferie anno precedente) -->
+      <div
+        id="feriePrecReminderCalc"
+        class="hidden rounded-2xl px-4 py-3 border border-sky-200/90 bg-sky-50/80 text-sky-900 flex items-center gap-2.5 text-xs sm:text-sm"
+        role="note"
+      >
+        <svg class="w-4 h-4 text-sky-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <div>
+          <strong class="font-semibold">Nota Ferie anno precedente:</strong>
+          Riguardano l'anno precedente &mdash; Anno di riferimento <strong id="feriePrecRefYearCalc">2025</strong>
         </div>
       </div>
 
@@ -347,7 +424,7 @@
             <h2 class="text-sm sm:text-base font-bold text-zinc-900">
               Plafond Annuale <span id="plafondArticleLabel">Art. 37</span> (<span id="plafondYearLabel">2026</span>)
             </h2>
-            <p class="text-xs text-zinc-500">Limite massimo: <strong>18:00 ore annue</strong></p>
+            <p id="plafondLimitText" class="text-xs text-zinc-500">Limite massimo: <strong>18:00 ore annue</strong></p>
           </div>
           <span
             id="plafondStatusBadge"
@@ -367,9 +444,9 @@
             ></div>
           </div>
           <div class="flex justify-between text-[11px] font-medium text-zinc-400 tabular-nums">
-            <span>00:00</span>
+            <span id="plafondMinLabel">00:00</span>
             <span id="plafondPercentLabel" class="text-zinc-600">0% utilizzato</span>
-            <span>18:00</span>
+            <span id="plafondMaxLabel">18:00</span>
           </div>
         </div>
 
@@ -395,6 +472,21 @@
           </div>
         </div>
 
+        <!-- Nota Ferie anno precedente nello Storico -->
+        <div
+          id="feriePrecReminderHistory"
+          class="hidden rounded-xl px-3.5 py-2.5 border border-sky-200/90 bg-sky-50/80 text-sky-900 flex items-center gap-2 text-xs font-medium"
+          role="note"
+        >
+          <svg class="w-4 h-4 text-sky-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <div>
+            <strong class="font-semibold">Nota Ferie anno precedente:</strong>
+            Riguardano l'anno precedente &mdash; Anno di riferimento <strong id="feriePrecRefYearHistory">2025</strong>
+          </div>
+        </div>
+
         <!-- KPI Annuali (Solo Permessi Richiesti e Residui) -->
         <div class="grid grid-cols-2 gap-3 pt-1">
           <div class="bg-zinc-50 rounded-xl p-3 border border-zinc-200/70">
@@ -402,7 +494,7 @@
             <p id="histArt37Used" class="text-lg sm:text-xl font-bold text-zinc-900 tabular-nums mt-0.5">00:00</p>
           </div>
           <div class="bg-zinc-50 rounded-xl p-3 border border-zinc-200/70">
-            <p class="text-[11px] font-medium text-zinc-500">Ore Residue</p>
+            <p id="histArtRemainingLabel" class="text-[11px] font-medium text-zinc-500">Ore Residue</p>
             <p id="histArt37Remaining" class="text-lg sm:text-xl font-bold text-emerald-600 tabular-nums mt-0.5">18:00</p>
           </div>
         </div>
@@ -538,13 +630,27 @@
       const PERMIT_META = {
         '37': { label: 'Art. 37', shortLabel: 'Art. 37', desc: 'motivi personali', isLeave: false },
         '40': { label: 'Art. 40', shortLabel: 'Art. 40', desc: 'visite specialistiche', isLeave: false },
-        'ferie_ord': { label: 'Ferie ordinarie', shortLabel: 'Ferie Ord.', desc: 'giorno di ferie', isLeave: true },
-        'ferie_prec': { label: 'Ferie anno precedente', shortLabel: 'Ferie AP', desc: 'giorno di ferie', isLeave: true },
-        'fest_sopp': { label: 'Festività soppresse', shortLabel: 'Fest. Sopp.', desc: 'giorno di ferie', isLeave: true },
+        'ferie_ord': { label: 'Ferie ordinarie', shortLabel: 'Ferie Ord.', desc: 'giorno di ferie', isLeave: true, limitDays: 28 },
+        'ferie_prec': { label: 'Ferie anno precedente', shortLabel: 'Ferie AP', desc: 'giorno di ferie anno precedente', isLeave: true, limitDays: 28 },
+        'fest_sopp': { label: 'Festività soppresse', shortLabel: 'Fest. Sopp.', desc: 'festività soppresse', isLeave: true, limitDays: 4 },
       };
 
       function getPermitMeta(type) {
         return PERMIT_META[type] || PERMIT_META['37'];
+      }
+
+      function isLeaveType(type) {
+        return Boolean(getPermitMeta(type).isLeave);
+      }
+
+      function getLeaveLimitDays(type) {
+        const meta = getPermitMeta(type);
+        return meta.limitDays || 28;
+      }
+
+      function getReferencePrevYear(yearStr) {
+        const num = parseInt(yearStr, 10);
+        return Number.isNaN(num) ? '' : String(num - 1);
       }
 
       function isLeaveType(type) {
@@ -570,6 +676,7 @@
             {
               id: 0,
               date: todayISO,
+              endDate: todayISO,
               name: dayName,
               entry: '07:45',
               has104: true,
@@ -598,6 +705,7 @@
               {
                 id: 0,
                 date: dateISO,
+                endDate: first.endDate || dateISO,
                 name: getDayNameFromISO(dateISO),
                 entry: first.entry || '07:45',
                 has104: typeof first.has104 === 'boolean' ? first.has104 : true,
@@ -1202,29 +1310,105 @@
           .reduce((acc, rec) => acc + (Number(rec.art37Min) || 0), 0);
       }
 
+      function getRegisteredLeaveDaysForYear(yearStr, artType) {
+        return historyRecords.filter(
+          (rec) =>
+            rec.date &&
+            rec.date.startsWith(`${yearStr}-`) &&
+            (rec.artType || '37') === artType
+        ).length;
+      }
+
+      /** Restituisce tutte le date YYYY-MM-DD tra startISO e endISO (escludendo sab/dom se intervallo > 1 giorno). */
+      function getDatesInRange(startISO, endISO) {
+        const s = startISO || toISODate(new Date());
+        const e = endISO && endISO >= s ? endISO : s;
+        const dates = [];
+        let curr = s;
+        let guard = 0;
+        while (curr <= e && guard < 370) {
+          dates.push(curr);
+          curr = addDaysISO(curr, 1);
+          guard++;
+        }
+        if (dates.length > 1) {
+          const weekdays = dates.filter((d) => {
+            const [y, m, day] = d.split('-').map(Number);
+            const dow = new Date(y, m - 1, day).getDay();
+            return dow !== 0 && dow !== 6;
+          });
+          return weekdays.length > 0 ? weekdays : dates;
+        }
+        return dates;
+      }
+
       function upsertDayRecord(day) {
-        const dateISO = day.date || toISODate(new Date());
-        const dayName = getDayNameFromISO(dateISO);
         const artType = PERMIT_META[day.artType] ? day.artType : '37';
         const isLeave = isLeaveType(artType);
         const meta = getPermitMeta(artType);
+        const startISO = day.date || toISODate(new Date());
+
+        if (isLeave) {
+          const dates = getDatesInRange(startISO, day.endDate || startISO);
+          let addedCount = 0;
+          let updatedCount = 0;
+          dates.forEach((dISO) => {
+            const yStr = dISO.slice(0, 4);
+            const noteText =
+              artType === 'ferie_prec'
+                ? `Anno di riferimento ${getReferencePrevYear(yStr)}`
+                : meta.label;
+            const record = {
+              id: `${dISO}_${artType}_${day.id}`,
+              date: dISO,
+              dayName: getDayNameFromISO(dISO),
+              type: 'Ferie',
+              entry: '—',
+              exit: 'FERIE',
+              workMin: 0,
+              law104Min: 0,
+              artType,
+              art37Min: 0,
+              note: noteText,
+            };
+            const idx = historyRecords.findIndex(
+              (r) => r.date === dISO && (r.artType || '37') === artType
+            );
+            if (idx !== -1) {
+              historyRecords[idx] = record;
+              updatedCount++;
+            } else {
+              historyRecords.push(record);
+              addedCount++;
+            }
+          });
+          historyRecords.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+          saveHistory();
+          return {
+            record: { date: startISO },
+            replaced: updatedCount > 0 && addedCount === 0,
+            count: dates.length,
+            isRange: dates.length > 1,
+          };
+        }
+
         const calc = calculateDay(day);
         const record = {
-          id: `${dateISO}_${artType}_${day.id}`,
-          date: dateISO,
-          dayName,
-          type: isLeave ? 'Ferie' : (day.isRientro ? 'Rientro' : 'Standard'),
-          entry: isLeave ? '—' : day.entry,
-          exit: isLeave ? 'FERIE' : calc.exitTime,
-          workMin: isLeave ? 0 : calc.workMin,
-          law104Min: isLeave ? 0 : calc.deduct104,
+          id: `${startISO}_${artType}_${day.id}`,
+          date: startISO,
+          dayName: getDayNameFromISO(startISO),
+          type: day.isRientro ? 'Rientro' : 'Standard',
+          entry: day.entry,
+          exit: calc.exitTime,
+          workMin: calc.workMin,
+          law104Min: calc.deduct104,
           artType,
-          art37Min: isLeave ? 0 : calc.deductArt37,
-          note: isLeave ? meta.label : '',
+          art37Min: calc.deductArt37,
+          note: calc.note,
         };
 
         const idx = historyRecords.findIndex(
-          (r) => r.date === dateISO && (r.artType || '37') === artType
+          (r) => r.date === startISO && (r.artType || '37') === artType
         );
         let replaced = false;
         if (idx !== -1) {
@@ -1235,12 +1419,85 @@
         }
         historyRecords.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         saveHistory();
-        return { record, replaced };
+        return { record, replaced, count: 1, isRange: false };
+      }
+
+      function updatePrevYearLeaveBanner() {
+        const banner = document.getElementById('prevYearLeaveBanner');
+        if (!banner) return;
+        const day = state.days[0];
+        const dateISO = (day && day.date) ? day.date : toISODate(new Date());
+        const yearStr = dateISO.slice(0, 4);
+        const refYear = getReferencePrevYear(yearStr);
+        const limitDays = getLeaveLimitDays('ferie_prec');
+        const usedDays = getRegisteredLeaveDaysForYear(yearStr, 'ferie_prec');
+        const remDays = limitDays - usedDays;
+
+        const refYearEl = document.getElementById('prevYearLeaveRefYear');
+        const remEl = document.getElementById('prevYearLeaveRemaining');
+        const subEl = document.getElementById('prevYearLeaveSub');
+        const iconEl = document.getElementById('prevYearLeaveBannerIcon');
+        const quickBtn = document.getElementById('btnQuickUseFeriePrec');
+
+        if (refYearEl) refYearEl.textContent = refYear;
+
+        if (remDays > 0) {
+          banner.className = 'rounded-2xl px-4 py-3 border border-amber-200/90 bg-amber-50/80 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+          if (iconEl) iconEl.className = 'w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0';
+          if (remEl) remEl.textContent = `${remDays} gg residui`;
+          if (subEl) subEl.textContent = `Consuma prima queste ferie rispetto a quelle ordinarie (${usedDays} su ${limitDays} gg usati).`;
+          if (quickBtn) {
+            quickBtn.classList.toggle('hidden', day && day.artType === 'ferie_prec');
+          }
+        } else {
+          banner.className = 'rounded-2xl px-4 py-3 border border-emerald-200/90 bg-emerald-50/70 text-emerald-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+          if (iconEl) iconEl.className = 'w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0';
+          if (remEl) remEl.textContent = remDays === 0 ? 'Esaurite (0 gg)' : `Esaurite (${remDays} gg)`;
+          if (subEl) subEl.textContent = `Hai utilizzato tutte le ferie anno precedente ${refYear} (${usedDays} su ${limitDays} gg).`;
+          if (quickBtn) quickBtn.classList.add('hidden');
+        }
+      }
+
+      function updateFestSoppBanner() {
+        const banner = document.getElementById('festSoppBanner');
+        if (!banner) return;
+        const day = state.days[0];
+        const dateISO = (day && day.date) ? day.date : toISODate(new Date());
+        const yearStr = dateISO.slice(0, 4);
+        const limitDays = getLeaveLimitDays('fest_sopp');
+        const usedDays = getRegisteredLeaveDaysForYear(yearStr, 'fest_sopp');
+        const remDays = limitDays - usedDays;
+
+        const yearEl = document.getElementById('festSoppYear');
+        const remEl = document.getElementById('festSoppRemaining');
+        const subEl = document.getElementById('festSoppSub');
+        const iconEl = document.getElementById('festSoppBannerIcon');
+        const quickBtn = document.getElementById('btnQuickUseFestSopp');
+
+        if (yearEl) yearEl.textContent = yearStr;
+
+        if (remDays > 0) {
+          banner.className = 'rounded-2xl px-4 py-3 border border-rose-200/90 bg-rose-50/80 text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+          if (iconEl) iconEl.className = 'w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0';
+          if (remEl) remEl.textContent = `${remDays} gg residui`;
+          if (subEl) subEl.textContent = `Da usare per prime entro fine anno altrimenti vanno perse (${usedDays} su ${limitDays} gg usati).`;
+          if (quickBtn) {
+            quickBtn.classList.toggle('hidden', day && day.artType === 'fest_sopp');
+          }
+        } else {
+          banner.className = 'rounded-2xl px-4 py-3 border border-emerald-200/90 bg-emerald-50/70 text-emerald-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+          if (iconEl) iconEl.className = 'w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0';
+          if (remEl) remEl.textContent = remDays === 0 ? 'Esaurite (0 gg)' : `Esaurite (${remDays} gg)`;
+          if (subEl) subEl.textContent = `Hai utilizzato tutte le festività soppresse del ${yearStr} (${usedDays} su ${limitDays} gg).`;
+          if (quickBtn) quickBtn.classList.add('hidden');
+        }
       }
 
       function updateArt40Reminders() {
+        updatePrevYearLeaveBanner();
+        updateFestSoppBanner();
         const calcDay = state.days[0];
-        const calcArtType = calcDay && calcDay.artType === '40' ? '40' : '37';
+        const calcArtType = calcDay && calcDay.artType ? calcDay.artType : '37';
         const calcYear = (calcDay && calcDay.date ? calcDay.date.slice(0, 4) : String(new Date().getFullYear()));
 
         const calcReminderEl = document.getElementById('art40ReminderCalc');
@@ -1252,6 +1509,15 @@
           calcYearEl.textContent = calcYear;
         }
 
+        const calcFeriePrecEl = document.getElementById('feriePrecReminderCalc');
+        const calcFeriePrecYearEl = document.getElementById('feriePrecRefYearCalc');
+        if (calcFeriePrecEl) {
+          calcFeriePrecEl.classList.toggle('hidden', calcArtType !== 'ferie_prec');
+        }
+        if (calcFeriePrecYearEl) {
+          calcFeriePrecYearEl.textContent = getReferencePrevYear(calcYear);
+        }
+
         const histReminderEl = document.getElementById('art40ReminderHistory');
         const histYearEl = document.getElementById('art40ReminderHistoryYear');
         if (histReminderEl) {
@@ -1259,6 +1525,15 @@
         }
         if (histYearEl) {
           histYearEl.textContent = selectedHistoryYear;
+        }
+
+        const histFeriePrecEl = document.getElementById('feriePrecReminderHistory');
+        const histFeriePrecYearEl = document.getElementById('feriePrecRefYearHistory');
+        if (histFeriePrecEl) {
+          histFeriePrecEl.classList.toggle('hidden', selectedHistoryArticle !== 'ferie_prec');
+        }
+        if (histFeriePrecYearEl) {
+          histFeriePrecYearEl.textContent = getReferencePrevYear(selectedHistoryYear);
         }
       }
 
@@ -1376,41 +1651,88 @@
         document.getElementById('plafondYearLabel').textContent = selectedHistoryYear;
         updateArt40Reminders();
         document.getElementById('histArtUsedLabel').textContent = histMeta.isLeave
-          ? `${histMeta.shortLabel} (giorni)`
+          ? `${histMeta.shortLabel} Usati`
           : `${histMeta.label} Richiesto`;
+        const histRemLabelEl = document.getElementById('histArtRemainingLabel');
+        if (histRemLabelEl) {
+          histRemLabelEl.textContent = histMeta.isLeave ? 'Giorni Residui' : 'Ore Residue';
+        }
         document.getElementById('tableArticleLabel').textContent = histMeta.label;
         const articleDescEl = document.getElementById('tableArticleDesc');
         if (articleDescEl) {
-          articleDescEl.textContent = histMeta.desc;
+          articleDescEl.textContent =
+            selectedHistoryArticle === 'ferie_prec'
+              ? `Anno di riferimento ${getReferencePrevYear(selectedHistoryYear)}`
+              : histMeta.desc;
         }
         document.getElementById('tableArtHeader').textContent = histMeta.shortLabel;
-        document.getElementById('histArt37Used').textContent = histMeta.isLeave
-          ? `${yearRecords.length} gg`
-          : formatHHMM(sumArt37);
 
         const remEl = document.getElementById('histArt37Remaining');
-        remEl.textContent = histMeta.isLeave
-          ? '—'
-          : (remaining >= 0 ? formatHHMM(remaining) : `-${formatHHMM(Math.abs(remaining))}`);
-
         const barEl = document.getElementById('plafondProgressBar');
         const pctLabelEl = document.getElementById('plafondPercentLabel');
         const badgeEl = document.getElementById('plafondStatusBadge');
         const alertEl = document.getElementById('plafondAlert');
+        const limitTextEl = document.getElementById('plafondLimitText');
+        const minLabelEl = document.getElementById('plafondMinLabel');
+        const maxLabelEl = document.getElementById('plafondMaxLabel');
 
         if (histMeta.isLeave) {
-          if (barEl) {
-            barEl.style.width = '100%';
-            barEl.className = 'h-full bg-sky-500 transition-all duration-300 rounded-full';
+          const limitDays = getLeaveLimitDays(selectedHistoryArticle);
+          const usedDays = yearRecords.length;
+          const remDays = limitDays - usedDays;
+          const leavePct = Math.round((usedDays / limitDays) * 100);
+          const leaveClampedPct = Math.min(100, Math.max(0, leavePct));
+
+          document.getElementById('histArt37Used').textContent = `${usedDays} gg`;
+          remEl.textContent = remDays >= 0 ? `${remDays} gg` : `-${Math.abs(remDays)} gg`;
+          if (limitTextEl) {
+            limitTextEl.innerHTML =
+              selectedHistoryArticle === 'ferie_prec'
+                ? `Limite massimo: <strong>${limitDays} giorni</strong> (Anno di riferimento <strong>${getReferencePrevYear(selectedHistoryYear)}</strong>)`
+                : `Limite massimo: <strong>${limitDays} giorni annui</strong>`;
           }
-          if (pctLabelEl) pctLabelEl.textContent = `${yearRecords.length} giornate registrate`;
-          remEl.className = 'text-lg sm:text-xl font-bold text-slate-400 mt-0.5';
-          if (badgeEl) {
-            badgeEl.className = 'inline-flex items-center self-start sm:self-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200/70';
-            badgeEl.textContent = `${yearRecords.length} gg`;
+          if (minLabelEl) minLabelEl.textContent = '0 gg';
+          if (maxLabelEl) maxLabelEl.textContent = `${limitDays} gg`;
+          if (barEl) barEl.style.width = `${leaveClampedPct}%`;
+          if (pctLabelEl) pctLabelEl.textContent = `${leavePct}% utilizzato`;
+
+          if (usedDays >= limitDays) {
+            if (barEl) barEl.className = 'h-full bg-rose-500 transition-all duration-300 rounded-full';
+            remEl.className = 'text-xl font-extrabold text-rose-600 mt-0.5';
+            if (badgeEl) {
+              badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+              badgeEl.textContent = usedDays > limitDays ? 'Limite superato!' : `Limite raggiunto (${limitDays} gg)`;
+            }
+            if (alertEl) {
+              alertEl.classList.remove('hidden');
+              alertEl.textContent =
+                usedDays > limitDays
+                  ? `ATTENZIONE: hai superato il limite di ${limitDays} giorni per ${histMeta.label} di ${usedDays - limitDays} gg!`
+                  : `ATTENZIONE: hai raggiunto esattamente il limite di ${limitDays} giorni per ${histMeta.label}.`;
+            }
+          } else if (leavePct >= 75) {
+            if (barEl) barEl.className = 'h-full bg-amber-500 transition-all duration-300 rounded-full';
+            remEl.className = 'text-xl font-extrabold text-amber-600 mt-0.5';
+            if (badgeEl) {
+              badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+              badgeEl.textContent = 'Attenzione (≥ 75%)';
+            }
+            if (alertEl) alertEl.classList.add('hidden');
+          } else {
+            if (barEl) barEl.className = 'h-full bg-emerald-500 transition-all duration-300 rounded-full';
+            remEl.className = 'text-xl font-extrabold text-emerald-600 mt-0.5';
+            if (badgeEl) {
+              badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+              badgeEl.textContent = 'Entro il limite';
+            }
+            if (alertEl) alertEl.classList.add('hidden');
           }
-          if (alertEl) alertEl.classList.add('hidden');
         } else {
+          document.getElementById('histArt37Used').textContent = formatHHMM(sumArt37);
+          remEl.textContent = remaining >= 0 ? formatHHMM(remaining) : `-${formatHHMM(Math.abs(remaining))}`;
+          if (limitTextEl) limitTextEl.innerHTML = 'Limite massimo: <strong>18:00 ore annue</strong>';
+          if (minLabelEl) minLabelEl.textContent = '00:00';
+          if (maxLabelEl) maxLabelEl.textContent = '18:00';
           if (barEl) barEl.style.width = `${clampedPct}%`;
           if (pctLabelEl) pctLabelEl.textContent = `${pct}% utilizzato`;
 
@@ -2034,16 +2356,31 @@
         const artRemLabelEl = document.getElementById('totalArtRemainingLabel');
 
         if (meta.isLeave) {
-          const daysCount = historyRecords.filter(
-            (r) => r.date && r.date.startsWith(`${yearStr}-`) && (r.artType || '37') === artType
-          ).length;
+          const limitDays = getLeaveLimitDays(artType);
+          const daysCount = getRegisteredLeaveDaysForYear(yearStr, artType);
+          const remDays = limitDays - daysCount;
           if (artLabelEl) artLabelEl.textContent = `${meta.shortLabel} Usati`;
-          if (artRemLabelEl) artRemLabelEl.textContent = 'Stato Giorno';
+          if (artRemLabelEl) artRemLabelEl.textContent = `${meta.shortLabel} Residui`;
           totalArt37El.textContent = `${daysCount} gg`;
-          totalArt37YearEl.textContent = `${meta.label} (${yearStr})`;
-          totalArt37RemainingEl.textContent = 'FERIE';
-          totalArt37RemainingEl.className = 'text-base sm:text-lg font-extrabold text-sky-600 leading-tight mt-0.5';
-          totalArt37RemainingSubEl.textContent = `Data: ${formatDateIT(dateISO)}`;
+          totalArt37YearEl.textContent =
+            artType === 'ferie_prec'
+              ? `Su ${limitDays} gg (Rif. ${getReferencePrevYear(yearStr)})`
+              : `Su ${limitDays} gg annui (${yearStr})`;
+          if (remDays < 0) {
+            totalArt37RemainingEl.textContent = `-${Math.abs(remDays)} gg`;
+            totalArt37RemainingEl.className = 'text-base sm:text-lg font-extrabold text-rose-600 leading-tight mt-0.5';
+            totalArt37RemainingSubEl.textContent = `Limite superato (${yearStr})`;
+          } else {
+            totalArt37RemainingEl.textContent = `${remDays} gg`;
+            totalArt37RemainingEl.className =
+              daysCount >= limitDays * 0.75
+                ? 'text-base sm:text-lg font-extrabold text-amber-600 leading-tight mt-0.5'
+                : 'text-base sm:text-lg font-extrabold text-emerald-600 leading-tight mt-0.5';
+            totalArt37RemainingSubEl.textContent =
+              artType === 'ferie_prec'
+                ? `Su ${limitDays} gg (Rif. ${getReferencePrevYear(yearStr)})`
+                : `Su ${limitDays} gg annui (${yearStr})`;
+          }
           updateLiveLimitWarning();
           return;
         }
@@ -2150,7 +2487,7 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
-                  Data
+                  ${isLeaveType(day.artType) ? 'Da (inizio)' : 'Data'}
                 </label>
                 <input
                   type="date"
@@ -2161,7 +2498,21 @@
                   class="w-full px-3 py-2 text-sm font-medium text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer"
                 />
               </div>
-              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <div class="${isLeaveType(day.artType) ? '' : 'hidden'}">
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
+                  A (fine)
+                </label>
+                <input
+                  type="date"
+                  data-action="endDate"
+                  data-id="${day.id}"
+                  value="${day.endDate || dayDateISO}"
+                  min="${dayDateISO}"
+                  aria-label="Data fine ferie"
+                  class="w-full px-3 py-2 text-sm font-medium text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 cursor-pointer"
+                />
+              </div>
+              <label class="${isLeaveType(day.artType) ? 'hidden' : 'inline-flex'} items-center gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   data-action="rientro"
@@ -2337,10 +2688,40 @@
       tabCalcBtn.addEventListener('click', () => switchTab('calc'));
       tabHistoryBtn.addEventListener('click', () => switchTab('history'));
 
-      // ============================================================
-      // EVENT LISTENERS (Delegazione su daysContainer)
-      // ============================================================
-      daysContainer.addEventListener('input', handleDayChange);
+      const btnQuickUseFeriePrec = document.getElementById('btnQuickUseFeriePrec');
+      if (btnQuickUseFeriePrec) {
+        btnQuickUseFeriePrec.addEventListener('click', () => {
+          const day = state.days[0];
+          if (!day) return;
+          day.artType = 'ferie_prec';
+          selectedHistoryArticle = 'ferie_prec';
+          day.art37Hours = 0;
+          day.art37Minutes = 0;
+          day.endDate = day.endDate && day.endDate >= day.date ? day.endDate : day.date;
+          saveState();
+          renderDays();
+          triggerCloudSyncIfConnected();
+          showToast('Selezionato: Ferie anno precedente');
+        });
+      }
+
+      const btnQuickUseFestSopp = document.getElementById('btnQuickUseFestSopp');
+      if (btnQuickUseFestSopp) {
+        btnQuickUseFestSopp.addEventListener('click', () => {
+          const day = state.days[0];
+          if (!day) return;
+          day.artType = 'fest_sopp';
+          selectedHistoryArticle = 'fest_sopp';
+          day.art37Hours = 0;
+          day.art37Minutes = 0;
+          day.endDate = day.endDate && day.endDate >= day.date ? day.endDate : day.date;
+          saveState();
+          renderDays();
+          triggerCloudSyncIfConnected();
+          showToast('Selezionato: Festività soppresse');
+        });
+      }
+
       daysContainer.addEventListener('change', handleDayChange);
       daysContainer.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-action="save-day"]');
@@ -2348,22 +2729,30 @@
         const id = parseInt(btn.getAttribute('data-id'), 10);
         const day = state.days[id];
         if (!day) return;
-        const { record, replaced } = upsertDayRecord(day);
+
+        const { record, replaced, count, isRange } = upsertDayRecord(day);
 
         // Azzera ore e minuti di permesso dopo il salvataggio nel registro
         day.art37Hours = 0;
         day.art37Minutes = 0;
+        if (isLeaveType(day.artType)) {
+          day.endDate = day.date;
+        }
         saveState();
         renderDays();
 
         updateHistoryBadge();
         updateLiveLimitWarning();
         triggerCloudSyncIfConnected();
-        showToast(
-          replaced
-            ? `${day.name} (${formatDateIT(record.date)}) aggiornato nel registro`
-            : `${day.name} (${formatDateIT(record.date)}) salvato nel registro`
-        );
+        if (isRange) {
+          showToast(`${count} giornate salvate nel registro`);
+        } else {
+          showToast(
+            replaced
+              ? `${day.name} (${formatDateIT(record.date)}) aggiornato nel registro`
+              : `${day.name} (${formatDateIT(record.date)}) salvato nel registro`
+          );
+        }
       });
 
       function handleDayChange(e) {
@@ -2379,8 +2768,13 @@
           day.entry = target.value || '07:45';
         } else if (action === 'date') {
           day.date = target.value || toISODate(new Date());
+          if (!day.endDate || day.endDate < day.date) {
+            day.endDate = day.date;
+          }
           day.name = getDayNameFromISO(day.date);
           day.isRientro = day.name === 'Giovedì';
+        } else if (action === 'endDate') {
+          day.endDate = target.value && target.value >= day.date ? target.value : day.date;
         } else if (action === 'law104') {
           day.has104 = target.checked;
         } else if (action === 'rientro') {
@@ -2391,6 +2785,7 @@
           if (isLeaveType(day.artType)) {
             day.art37Hours = 0;
             day.art37Minutes = 0;
+            day.endDate = day.endDate && day.endDate >= day.date ? day.endDate : day.date;
           }
           saveState();
           renderDays();
