@@ -242,6 +242,9 @@
             >
               <option value="37">Art. 37</option>
               <option value="40">Art. 40</option>
+              <option value="ferie_ord">Ferie ordinarie</option>
+              <option value="ferie_prec">Ferie anno precedente</option>
+              <option value="fest_sopp">Festività soppresse</option>
             </select>
           </div>
         </div>
@@ -532,6 +535,22 @@
         'Sabato',
       ];
 
+      const PERMIT_META = {
+        '37': { label: 'Art. 37', shortLabel: 'Art. 37', desc: 'motivi personali', isLeave: false },
+        '40': { label: 'Art. 40', shortLabel: 'Art. 40', desc: 'visite specialistiche', isLeave: false },
+        'ferie_ord': { label: 'Ferie ordinarie', shortLabel: 'Ferie Ord.', desc: 'giorno di ferie', isLeave: true },
+        'ferie_prec': { label: 'Ferie anno precedente', shortLabel: 'Ferie AP', desc: 'giorno di ferie', isLeave: true },
+        'fest_sopp': { label: 'Festività soppresse', shortLabel: 'Fest. Sopp.', desc: 'giorno di ferie', isLeave: true },
+      };
+
+      function getPermitMeta(type) {
+        return PERMIT_META[type] || PERMIT_META['37'];
+      }
+
+      function isLeaveType(type) {
+        return Boolean(getPermitMeta(type).isLeave);
+      }
+
       /** Restituisce il nome del giorno in italiano da una data YYYY-MM-DD. */
       function getDayNameFromISO(isoDate) {
         if (!isoDate || !isoDate.includes('-')) return 'Lunedì';
@@ -583,7 +602,7 @@
                 entry: first.entry || '07:45',
                 has104: typeof first.has104 === 'boolean' ? first.has104 : true,
                 isRientro: Boolean(first.isRientro),
-                artType: first.artType === '40' ? '40' : '37',
+                artType: PERMIT_META[first.artType] ? first.artType : '37',
                 art37Hours: Number(first.art37Hours) || 0,
                 art37Minutes: Number(first.art37Minutes) || 0,
               },
@@ -859,7 +878,8 @@
           }
           if (historyRecords.length > 0 && historyRecords[0].date && historyRecords[0].date.length >= 4) {
             selectedHistoryYear = historyRecords[0].date.slice(0, 4);
-            selectedHistoryArticle = historyRecords[0].artType === '40' ? '40' : '37';
+            const firstType = historyRecords[0].artType;
+            selectedHistoryArticle = PERMIT_META[firstType] ? firstType : '37';
           }
           renderDays();
           renderHistory();
@@ -1055,6 +1075,18 @@
 
       /** Calcola l'orario di uscita e i dettagli per un singolo giorno. */
       function calculateDay(day) {
+        if (isLeaveType(day.artType)) {
+          const meta = getPermitMeta(day.artType);
+          return {
+            workMin: 0,
+            deduct104: 0,
+            deductArt37: 0,
+            exitTime: 'FERIE',
+            breakApplied: false,
+            note: `Giorno di ferie (${meta.label})`,
+          };
+        }
+
         const entryMin = timeToMinutes(day.entry);
         const baseMin = day.isRientro ? BASE_RIENTRO_MIN : BASE_STANDARD_MIN;
         const deduct104 = day.has104 ? LAW_104_MIN : 0;
@@ -1173,19 +1205,22 @@
       function upsertDayRecord(day) {
         const dateISO = day.date || toISODate(new Date());
         const dayName = getDayNameFromISO(dateISO);
-        const artType = day.artType === '40' ? '40' : '37';
+        const artType = PERMIT_META[day.artType] ? day.artType : '37';
+        const isLeave = isLeaveType(artType);
+        const meta = getPermitMeta(artType);
         const calc = calculateDay(day);
         const record = {
           id: `${dateISO}_${artType}_${day.id}`,
           date: dateISO,
           dayName,
-          type: day.isRientro ? 'Rientro' : 'Standard',
-          entry: day.entry,
-          exit: calc.exitTime,
-          workMin: calc.workMin,
-          law104Min: calc.deduct104,
+          type: isLeave ? 'Ferie' : (day.isRientro ? 'Rientro' : 'Standard'),
+          entry: isLeave ? '—' : day.entry,
+          exit: isLeave ? 'FERIE' : calc.exitTime,
+          workMin: isLeave ? 0 : calc.workMin,
+          law104Min: isLeave ? 0 : calc.deduct104,
           artType,
-          art37Min: calc.deductArt37,
+          art37Min: isLeave ? 0 : calc.deductArt37,
+          note: isLeave ? meta.label : '',
         };
 
         const idx = historyRecords.findIndex(
@@ -1233,7 +1268,11 @@
         const warningTextEl = document.getElementById('liveLimitWarningText');
         if (!warningEl || !warningTextEl) return;
         const day = state.days[0];
-        const artType = day.artType === '40' ? '40' : '37';
+        const artType = PERMIT_META[day.artType] ? day.artType : '37';
+        if (isLeaveType(artType)) {
+          warningEl.classList.add('hidden');
+          return;
+        }
         const dateISO = day.date || toISODate(new Date());
         const yearStr = dateISO.slice(0, 4);
 
@@ -1332,51 +1371,80 @@
         const pct = Math.round((sumArt37 / ANNUAL_ART37_LIMIT_MIN) * 100);
         const clampedPct = Math.min(100, Math.max(0, pct));
 
-        document.getElementById('plafondArticleLabel').textContent = `Art. ${selectedHistoryArticle}`;
+        const histMeta = getPermitMeta(selectedHistoryArticle);
+        document.getElementById('plafondArticleLabel').textContent = histMeta.label;
         document.getElementById('plafondYearLabel').textContent = selectedHistoryYear;
         updateArt40Reminders();
-        document.getElementById('histArtUsedLabel').textContent = `Art. ${selectedHistoryArticle} Richiesto`;
-        document.getElementById('tableArticleLabel').textContent = `Art. ${selectedHistoryArticle}`;
+        document.getElementById('histArtUsedLabel').textContent = histMeta.isLeave
+          ? `${histMeta.shortLabel} (giorni)`
+          : `${histMeta.label} Richiesto`;
+        document.getElementById('tableArticleLabel').textContent = histMeta.label;
         const articleDescEl = document.getElementById('tableArticleDesc');
         if (articleDescEl) {
-          articleDescEl.textContent =
-            selectedHistoryArticle === '40' ? 'visite specialistiche' : 'motivi personali';
+          articleDescEl.textContent = histMeta.desc;
         }
-        document.getElementById('tableArtHeader').textContent = `Art. ${selectedHistoryArticle}`;
-        document.getElementById('histArt37Used').textContent = formatHHMM(sumArt37);
+        document.getElementById('tableArtHeader').textContent = histMeta.shortLabel;
+        document.getElementById('histArt37Used').textContent = histMeta.isLeave
+          ? `${yearRecords.length} gg`
+          : formatHHMM(sumArt37);
 
         const remEl = document.getElementById('histArt37Remaining');
-        remEl.textContent = remaining >= 0 ? formatHHMM(remaining) : `-${formatHHMM(Math.abs(remaining))}`;
+        remEl.textContent = histMeta.isLeave
+          ? '—'
+          : (remaining >= 0 ? formatHHMM(remaining) : `-${formatHHMM(Math.abs(remaining))}`);
 
         const barEl = document.getElementById('plafondProgressBar');
+        const pctLabelEl = document.getElementById('plafondPercentLabel');
         const badgeEl = document.getElementById('plafondStatusBadge');
         const alertEl = document.getElementById('plafondAlert');
-        document.getElementById('plafondPercentLabel').textContent = `${pct}% utilizzato`;
 
-        barEl.style.width = `${clampedPct}%`;
-
-        if (sumArt37 >= ANNUAL_ART37_LIMIT_MIN) {
-          barEl.className = 'h-full bg-rose-500 transition-all duration-300 rounded-full';
-          remEl.className = 'text-xl font-extrabold text-rose-600 mt-0.5';
-          badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
-          badgeEl.textContent = sumArt37 > ANNUAL_ART37_LIMIT_MIN ? 'Limite superato!' : 'Limite raggiunto (18:00)';
-          alertEl.classList.remove('hidden');
-          alertEl.textContent =
-            sumArt37 > ANNUAL_ART37_LIMIT_MIN
-              ? `ATTENZIONE: hai superato il limite massimo annuo di 18:00 ore di permesso Art. ${selectedHistoryArticle} di ${formatHHMM(sumArt37 - ANNUAL_ART37_LIMIT_MIN)}!`
-              : `ATTENZIONE: hai raggiunto esattamente il limite massimo annuo di 18:00 ore di permesso Art. ${selectedHistoryArticle}.`;
-        } else if (pct >= 75) {
-          barEl.className = 'h-full bg-amber-500 transition-all duration-300 rounded-full';
-          remEl.className = 'text-xl font-extrabold text-amber-600 mt-0.5';
-          badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
-          badgeEl.textContent = 'Attenzione (≥ 75%)';
-          alertEl.classList.add('hidden');
+        if (histMeta.isLeave) {
+          if (barEl) {
+            barEl.style.width = '100%';
+            barEl.className = 'h-full bg-sky-500 transition-all duration-300 rounded-full';
+          }
+          if (pctLabelEl) pctLabelEl.textContent = `${yearRecords.length} giornate registrate`;
+          remEl.className = 'text-lg sm:text-xl font-bold text-slate-400 mt-0.5';
+          if (badgeEl) {
+            badgeEl.className = 'inline-flex items-center self-start sm:self-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200/70';
+            badgeEl.textContent = `${yearRecords.length} gg`;
+          }
+          if (alertEl) alertEl.classList.add('hidden');
         } else {
-          barEl.className = 'h-full bg-emerald-500 transition-all duration-300 rounded-full';
-          remEl.className = 'text-xl font-extrabold text-emerald-600 mt-0.5';
-          badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
-          badgeEl.textContent = 'Entro il limite';
-          alertEl.classList.add('hidden');
+          if (barEl) barEl.style.width = `${clampedPct}%`;
+          if (pctLabelEl) pctLabelEl.textContent = `${pct}% utilizzato`;
+
+          if (sumArt37 >= ANNUAL_ART37_LIMIT_MIN) {
+            if (barEl) barEl.className = 'h-full bg-rose-500 transition-all duration-300 rounded-full';
+            remEl.className = 'text-xl font-extrabold text-rose-600 mt-0.5';
+            if (badgeEl) {
+              badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+              badgeEl.textContent = sumArt37 > ANNUAL_ART37_LIMIT_MIN ? 'Limite superato!' : 'Limite raggiunto (18:00)';
+            }
+            if (alertEl) {
+              alertEl.classList.remove('hidden');
+              alertEl.textContent =
+                sumArt37 > ANNUAL_ART37_LIMIT_MIN
+                  ? `ATTENZIONE: hai superato il limite massimo annuo di 18:00 ore di permesso Art. ${selectedHistoryArticle} di ${formatHHMM(sumArt37 - ANNUAL_ART37_LIMIT_MIN)}!`
+                  : `ATTENZIONE: hai raggiunto esattamente il limite massimo annuo di 18:00 ore di permesso Art. ${selectedHistoryArticle}.`;
+            }
+          } else if (pct >= 75) {
+            if (barEl) barEl.className = 'h-full bg-amber-500 transition-all duration-300 rounded-full';
+            remEl.className = 'text-xl font-extrabold text-amber-600 mt-0.5';
+            if (badgeEl) {
+              badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+              badgeEl.textContent = 'Attenzione (≥ 75%)';
+            }
+            if (alertEl) alertEl.classList.add('hidden');
+          } else {
+            if (barEl) barEl.className = 'h-full bg-emerald-500 transition-all duration-300 rounded-full';
+            remEl.className = 'text-xl font-extrabold text-emerald-600 mt-0.5';
+            if (badgeEl) {
+              badgeEl.className = 'inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+              badgeEl.textContent = 'Entro il limite';
+            }
+            if (alertEl) alertEl.classList.add('hidden');
+          }
         }
 
         // Tabella righe
@@ -1394,28 +1462,37 @@
         emptyState.classList.add('hidden');
         tbody.innerHTML = yearRecords
           .map(
-            (r) => `
+            (r) => {
+              const rowArt = r.artType || '37';
+              const rowIsLeave = isLeaveType(rowArt);
+              const badgeClass = rowIsLeave
+                ? 'bg-sky-100 text-sky-800'
+                : r.type === 'Rientro'
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-slate-100 text-slate-700';
+              return `
             <tr class="hover:bg-slate-50/80 transition">
               <td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">${formatDateIT(r.date)}</td>
               <td class="px-4 py-3 text-slate-700 whitespace-nowrap">${r.dayName}</td>
               <td class="px-4 py-3 whitespace-nowrap">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${
-                  r.type === 'Rientro'
-                    ? 'bg-amber-100 text-amber-800'
-                    : 'bg-slate-100 text-slate-700'
-                }">${r.type}</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${badgeClass}">${r.type}</span>
               </td>
               <td class="px-4 py-3 text-slate-700 font-medium whitespace-nowrap">${r.entry}</td>
-              <td class="px-4 py-3 text-emerald-700 font-bold whitespace-nowrap">${r.exit}</td>
-              <td class="px-4 py-3 text-slate-800 font-medium whitespace-nowrap">${formatDuration(r.workMin)}</td>
-              <td class="px-4 py-3 text-indigo-700 font-medium whitespace-nowrap">${formatHHMM(r.law104Min)}</td>
+              <td class="px-4 py-3 font-bold whitespace-nowrap ${rowIsLeave ? 'text-sky-600' : 'text-emerald-700'}">${r.exit}</td>
+              <td class="px-4 py-3 text-slate-800 font-medium whitespace-nowrap">${rowIsLeave ? '—' : formatDuration(r.workMin)}</td>
+              <td class="px-4 py-3 text-indigo-700 font-medium whitespace-nowrap">${rowIsLeave ? '—' : formatHHMM(r.law104Min)}</td>
               <td class="px-4 py-3 font-bold whitespace-nowrap ${
-                r.art37Min > 0 ? 'text-amber-600' : 'text-slate-400'
-              }">${formatHHMM(r.art37Min)}</td>
+                rowIsLeave
+                  ? 'text-sky-700'
+                  : r.art37Min > 0
+                    ? 'text-amber-600'
+                    : 'text-slate-400'
+              }">${rowIsLeave ? getPermitMeta(rowArt).shortLabel : formatHHMM(r.art37Min)}</td>
               <td class="px-4 py-3 text-right whitespace-nowrap">
                 <button
                   type="button"
                   data-delete-date="${r.date}"
+                  data-delete-art="${rowArt}"
                   class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                   title="Elimina riga"
                 >
@@ -1426,7 +1503,8 @@
                 </button>
               </td>
             </tr>
-          `
+          `;
+            }
           )
           .join('');
       }
@@ -1947,16 +2025,33 @@
 
       function updateSummary() {
         const day = state.days[0];
-        const artType = day.artType === '40' ? '40' : '37';
+        const artType = PERMIT_META[day.artType] ? day.artType : '37';
+        const meta = getPermitMeta(artType);
         const dateISO = day.date || toISODate(new Date());
         const yearStr = dateISO.slice(0, 4);
+
+        const artLabelEl = document.getElementById('totalArtLabel');
+        const artRemLabelEl = document.getElementById('totalArtRemainingLabel');
+
+        if (meta.isLeave) {
+          const daysCount = historyRecords.filter(
+            (r) => r.date && r.date.startsWith(`${yearStr}-`) && (r.artType || '37') === artType
+          ).length;
+          if (artLabelEl) artLabelEl.textContent = `${meta.shortLabel} Usati`;
+          if (artRemLabelEl) artRemLabelEl.textContent = 'Stato Giorno';
+          totalArt37El.textContent = `${daysCount} gg`;
+          totalArt37YearEl.textContent = `${meta.label} (${yearStr})`;
+          totalArt37RemainingEl.textContent = 'FERIE';
+          totalArt37RemainingEl.className = 'text-base sm:text-lg font-extrabold text-sky-600 leading-tight mt-0.5';
+          totalArt37RemainingSubEl.textContent = `Data: ${formatDateIT(dateISO)}`;
+          updateLiveLimitWarning();
+          return;
+        }
 
         // Totali annuali basati SOLO sulle giornate effettivamente salvate nel registro
         const regArt37 = getRegisteredArtMinutesForYear(yearStr, artType);
         const remainingMin = ANNUAL_ART37_LIMIT_MIN - regArt37;
 
-        const artLabelEl = document.getElementById('totalArtLabel');
-        const artRemLabelEl = document.getElementById('totalArtRemainingLabel');
         if (artLabelEl) artLabelEl.textContent = `Art. ${artType} Richiesto`;
         if (artRemLabelEl) artRemLabelEl.textContent = `Art. ${artType} Residuo`;
 
@@ -2122,13 +2217,16 @@
                     data-action="artType"
                     data-id="${day.id}"
                     aria-label="Seleziona articolo permesso"
-                    class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shrink-0"
+                    class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shrink-0 max-w-[140px]"
                   >
                     <option value="37" ${(day.artType || '37') === '37' ? 'selected' : ''}>Art. 37</option>
                     <option value="40" ${day.artType === '40' ? 'selected' : ''}>Art. 40</option>
+                    <option value="ferie_ord" ${day.artType === 'ferie_ord' ? 'selected' : ''}>Ferie ordinarie</option>
+                    <option value="ferie_prec" ${day.artType === 'ferie_prec' ? 'selected' : ''}>Ferie anno prec.</option>
+                    <option value="fest_sopp" ${day.artType === 'fest_sopp' ? 'selected' : ''}>Festività soppr.</option>
                   </select>
                 </div>
-                <div class="flex items-center gap-1.5">
+                <div class="${isLeaveType(day.artType) ? 'hidden' : 'flex'} items-center gap-1.5">
                   <div class="relative flex-1 min-w-0">
                     <select
                       data-action="art37h"
@@ -2288,8 +2386,16 @@
         } else if (action === 'rientro') {
           day.isRientro = target.checked;
         } else if (action === 'artType') {
-          day.artType = target.value === '40' ? '40' : '37';
+          day.artType = PERMIT_META[target.value] ? target.value : '37';
           selectedHistoryArticle = day.artType;
+          if (isLeaveType(day.artType)) {
+            day.art37Hours = 0;
+            day.art37Minutes = 0;
+          }
+          saveState();
+          renderDays();
+          triggerCloudSyncIfConnected();
+          return;
         } else if (action === 'art37h') {
           const val = parseInt(target.value, 10);
           day.art37Hours = Number.isNaN(val) ? 0 : Math.max(0, Math.min(8, val));
@@ -2311,7 +2417,7 @@
 
       // Filtro Articolo nello storico
       document.getElementById('historyArticleSelect').addEventListener('change', (e) => {
-        selectedHistoryArticle = e.target.value === '40' ? '40' : '37';
+        selectedHistoryArticle = PERMIT_META[e.target.value] ? e.target.value : '37';
         renderHistory();
       });
 
@@ -2365,7 +2471,10 @@
         const btn = e.target.closest('[data-delete-date]');
         if (!btn) return;
         const dateISO = btn.getAttribute('data-delete-date');
-        historyRecords = historyRecords.filter((r) => r.date !== dateISO);
+        const artType = btn.getAttribute('data-delete-art') || selectedHistoryArticle;
+        historyRecords = historyRecords.filter(
+          (r) => !(r.date === dateISO && (r.artType || '37') === artType)
+        );
         saveHistory();
         renderHistory();
         updateLiveLimitWarning();
