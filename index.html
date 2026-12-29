@@ -1997,6 +1997,11 @@
           badge.classList.toggle('hidden', !day.isRientro);
         }
 
+        const rientroCheckbox = card.querySelector(`[data-action="rientro"]`);
+        if (rientroCheckbox) {
+          rientroCheckbox.checked = Boolean(day.isRientro);
+        }
+
         // Orario di uscita e riepilogo
         const exitEl = card.querySelector(`[data-exit="${dayId}"]`);
         const workEl = card.querySelector(`[data-work="${dayId}"]`);
